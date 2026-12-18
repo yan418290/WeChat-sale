@@ -31,7 +31,7 @@ Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Files]
-Source: "dist\{#APPNAME}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs replacesameversion ignoreversion
+Source: "dist\{#APPNAME}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\{#APPNAME}"; Filename: "{app}\{#APPNAME}.exe"

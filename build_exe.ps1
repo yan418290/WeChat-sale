@@ -58,6 +58,16 @@ if (-not (Test-Path (Join-Path $pylibs "PyInstaller"))) {
 if (-not (Test-Path (Join-Path $pylibs "webview"))) {
     Install-ToPylibs @("pywebview", "pythonnet")
 }
+# 业务依赖：CI/全新环境上不存在，必须显式安装（本地 .build\pylibs 可能已有）
+if (-not (Test-Path (Join-Path $pylibs "httpx"))) {
+    Install-ToPylibs @("httpx", "anytree")
+}
+if (-not (Test-Path (Join-Path $pylibs "uiautomation"))) {
+    Install-ToPylibs @("uiautomation", "wxauto4")
+}
+if (-not (Test-Path (Join-Path $pylibs "rapidocr_onnxruntime"))) {
+    Install-ToPylibs @("rapidocr_onnxruntime", "onnxruntime")
+}
 $env:PYTHONPATH = $pylibs
 
 & $Python -m PyInstaller --noconfirm --clean --onedir --noconsole --name $Name `

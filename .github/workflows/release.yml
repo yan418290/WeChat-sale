@@ -19,9 +19,9 @@ jobs:
         include:
           - os: windows-latest
             label: windows
-          - os: macos-13 # Intel
+          - os: macos-15-intel # Intel（macos-13/14 镜像已退役）
             label: macos-intel
-          - os: macos-14 # Apple Silicon
+          - os: macos-15 # Apple Silicon
             label: macos-arm64
     env:
       PYTHONIOENCODING: utf-8
