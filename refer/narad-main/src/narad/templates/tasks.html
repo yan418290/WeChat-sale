@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Tasks - Narad{% endblock %}
+{% block content %}
+<section>
+  <div class="section-head">
+    <h1>Tasks</h1>
+    <form class="inline" method="get" action="/tasks">
+      <select name="status" onchange="this.form.submit()">
+        <option value="open" {% if status == "open" %}selected{% endif %}>Open</option>
+        <option value="done" {% if status == "done" %}selected{% endif %}>Done</option>
+        <option value="all" {% if status == "all" %}selected{% endif %}>All</option>
+      </select>
+    </form>
+  </div>
+  {% include "_task_list.html" with context %}
+</section>
+{% endblock %}

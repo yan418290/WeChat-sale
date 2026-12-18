@@ -1,0 +1,23 @@
+<div class="list">
+  {% for task in tasks %}
+    <article class="row">
+      <div>
+        <strong>#{{ task.id }} {{ task.title }}</strong>
+        <p>{{ task.contact_name or "" }}{% if task.organization_name %} / {{ task.organization_name }}{% endif %}</p>
+      </div>
+      <div class="actions">
+        <span>{{ task.due_at or "No due date" }}</span>
+        {% if not task.completed_at %}
+          <form method="post" action="/tasks/{{ task.id }}/done">
+            <input type="hidden" name="return_to" value="{{ request.url.path }}">
+            <button type="submit">Done</button>
+          </form>
+        {% else %}
+          <span>Done</span>
+        {% endif %}
+      </div>
+    </article>
+  {% else %}
+    <p class="muted">Nothing here.</p>
+  {% endfor %}
+</div>

@@ -1,0 +1,27 @@
+{
+  "id": "signalpipe",
+  "name": "SignalPipe",
+  "description": "Buying-intent scoring for your agent. Detects buyers on Reddit, HN and any RSS feed, and scores arbitrary text your agent already reads — email, Slack, Discord, tickets — through a three-judge panel, then drafts outreach. Nothing sends without your approval.",
+  "humanInLoop": true,
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "apiUrl",
+      "operatorKey"
+    ],
+    "properties": {
+      "apiUrl": {
+        "type": "string",
+        "env": "SIGNALPIPE_API_URL",
+        "description": "SignalPipe backend URL — set via SIGNALPIPE_API_URL env var"
+      },
+      "operatorKey": {
+        "type": "string",
+        "sensitive": true,
+        "env": "SIGNALPIPE_OPERATOR_KEY",
+        "description": "SignalPipe operator key — set via SIGNALPIPE_OPERATOR_KEY env var"
+      }
+    }
+  }
+}

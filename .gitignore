@@ -1,0 +1,19 @@
+# 用户数据 / 隐私（严禁入库）
+config.json
+data/
+wxauto_logs/
+bridge/
+.screenshots/
+
+# 构建产物与本地依赖
+build/
+dist/
+.build/
+.python/
+*.pyc
+__pycache__/
+.pytest_cache/
+
+# 编辑器
+.vscode/
+.idea/

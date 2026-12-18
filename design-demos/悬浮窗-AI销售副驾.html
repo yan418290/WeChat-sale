@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黑虎AI签单王 · AI悬浮助手（折叠/展开演示）</title>
+<style>
+/* ============ AI 悬浮助手 · 方向C 虎瞳脉冲语言 ============
+   演示真实悬浮窗功能（copilot/assist_ui.py）：
+   选渠道 → 采集会话 → 生成话术 → 3 条话术卡 → 复制/复制并标记已发送
+   折叠态 = 只剩标题条；常驻置顶、可拖动；不自动发送
+   #folded 进入折叠态 · #light 进入亮色 */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ease-spring:cubic-bezier(.34,1.56,.5,1);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+}
+body.dark{
+  --bg:#07070b;
+  --ink:#f4f5f9;--ink-2:#a8acbe;--ink-3:#6c7086;
+  --red:#ff2d55;--red-soft:rgba(255,45,85,.15);
+  --amber:#ffb340;--green:#30e085;
+  --glass:rgba(255,255,255,.05);--glass-2:rgba(255,255,255,.09);
+  --stroke:rgba(255,255,255,.10);--stroke-hi:rgba(255,255,255,.2);
+  --card-in:rgba(10,10,16,.55);
+  --win-shadow:0 40px 90px -30px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.06);
+  --glow-red:0 0 20px rgba(255,45,85,.45);
+}
+body.light{
+  --bg:#eef0f6;
+  --ink:#1a1c25;--ink-2:#565a6c;--ink-3:#989caa;
+  --red:#e0193c;--red-soft:rgba(224,25,60,.10);
+  --amber:#c77800;--green:#0b9d5c;
+  --glass:rgba(255,255,255,.6);--glass-2:rgba(255,255,255,.8);
+  --stroke:rgba(255,255,255,.9);--stroke-hi:rgba(26,28,37,.12);
+  --card-in:rgba(255,255,255,.72);
+  --win-shadow:0 34px 80px -30px rgba(40,20,60,.3),0 0 0 1px rgba(255,255,255,.7);
+  --glow-red:0 6px 16px -6px rgba(224,25,60,.5);
+}
+html,body{height:100%}
+body{font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);overflow:hidden;font-size:13px;line-height:1.55;
+  transition:background .6s var(--ease-out),color .6s var(--ease-out);-webkit-font-smoothing:antialiased}
+
+/* ── 极光底（与主界面同源） ── */
+.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.aurora{position:absolute;inset:-30%;background:
+  conic-gradient(from 210deg at 35% 40%,rgba(255,45,85,.20),transparent 25%),
+  conic-gradient(from 40deg at 70% 75%,rgba(255,140,60,.13),transparent 30%),
+  conic-gradient(from 300deg at 60% 20%,rgba(120,80,255,.12),transparent 28%);
+  filter:blur(70px);animation:aur 18s linear infinite}
+@keyframes aur{0%{transform:rotate(0deg) scale(1)}100%{transform:rotate(360deg) scale(1.08)}}
+body.light .aurora{opacity:.5}
+.rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.rings i{position:absolute;border:1px solid rgba(255,255,255,.04);border-radius:50%}
+body.light .rings i{border-color:rgba(26,28,37,.05)}
+.rings i:nth-child(1){width:380px;height:380px;animation:breath 6s var(--ease-out) infinite}
+.rings i:nth-child(2){width:620px;height:620px;animation:breath 6s var(--ease-out) infinite .8s}
+.rings i:nth-child(3){width:880px;height:880px;animation:breath 6s var(--ease-out) infinite 1.6s}
+@keyframes breath{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.04);opacity:1}}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.85)}}
+
+/* ── 演示舞台顶栏 ── */
+.stage{position:relative;z-index:2;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+.demo-bar{position:absolute;top:22px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:14px}
+.demo-bar .dt{font-size:13px;font-weight:700;letter-spacing:.02em}
+.demo-bar .dh{font-size:11px;color:var(--ink-3)}
+.demo-theme{top:22px;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-2);background:var(--glass);backdrop-filter:blur(20px);border:1px solid var(--stroke);padding:7px 14px;border-radius:999px;cursor:pointer;position:absolute;right:24px;transition:all .3s}
+.demo-theme:hover{color:var(--ink);border-color:var(--stroke-hi);transform:translateY(-2px)}
+.demo-theme i{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+body.dark .demo-theme i{background:var(--amber)}
+body.light .demo-theme i{background:#7c5cff;box-shadow:0 0 8px #7c5cff}
+
+/* ── 悬浮窗本体 ── */
+.win{width:368px;border-radius:22px;position:relative;overflow:hidden;
+  background:var(--glass);backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);
+  border:1px solid var(--stroke);box-shadow:var(--win-shadow);
+  animation:float 7s ease-in-out infinite;transition:background .6s var(--ease-out),border-color .6s var(--ease-out)}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.win::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 18%);opacity:.55}
+.strip{height:3px;background:linear-gradient(90deg,var(--red),#ff9a4d,#8f5cff);background-size:200% 100%;animation:stripFlow 4s linear infinite;flex:none}
+@keyframes stripFlow{0%{background-position:0 0}100%{background-position:200% 0}}
+
+/* 头部：可拖动区 + 折叠按钮 */
+.w-head{display:flex;align-items:center;gap:9px;padding:10px 12px 9px 13px;cursor:grab}
+.w-head:active{cursor:grabbing}
+.w-logo{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 32%,#fff,#ffe9ec 50%,#f3b3c0 100%);
+  box-shadow:0 3px 10px -3px rgba(255,45,85,.6)}
+.w-logo img{width:19px;height:19px;display:block}
+.w-t{line-height:1.15}
+.w-t b{display:block;font-size:12.5px;font-weight:740}
+.w-t small{display:block;font-size:9.5px;color:var(--ink-3)}
+.w-fold{margin-left:auto;width:24px;height:22px;border:0;border-radius:7px;background:transparent;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;transition:all .2s;flex:none;font-family:inherit}
+.w-fold:hover{background:var(--red-soft);color:var(--red)}
+.w-fold svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .45s var(--ease-spring)}
+.win.folded .w-fold svg{transform:rotate(180deg)}
+
+/* 折叠态横条：待确认速览 */
+.w-quick{display:flex;align-items:center;gap:8px;margin:0 12px 10px;padding:7px 11px;border-radius:11px;white-space:nowrap;overflow:hidden;
+  background:var(--glass-2);border:1px solid var(--stroke);font-size:11.5px;color:var(--ink-2);
+  opacity:0;transform:translateY(-6px);height:0;padding-top:0;padding-bottom:0;margin-bottom:0;overflow:hidden;
+  transition:all .4s var(--ease-out)}
+.win.folded .w-quick{opacity:1;transform:none;height:auto;padding-top:7px;padding-bottom:7px;margin-bottom:10px}
+.w-quick .qd{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1.4s infinite;flex:none}
+.w-quick b{color:var(--red);font-weight:740}
+.w-quick .qt{margin-left:auto;font-size:10px;color:var(--ink-3)}
+
+/* 主体：折叠时收起 */
+.w-body{max-height:760px;opacity:1;overflow:hidden;transition:max-height .55s var(--ease-out),opacity .35s var(--ease-out)}
+.win.folded .w-body{max-height:0;opacity:0}
+.w-in{padding:0 12px 13px}
+
+/* 工具行 */
+.toolbar{display:flex;align-items:center;gap:6px;margin-bottom:9px}
+.seg{display:flex;flex:none;background:var(--glass-2);border:1px solid var(--stroke);border-radius:10px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--ink-3);font-size:11px;font-weight:640;padding:4.5px 11px;border-radius:8px;cursor:pointer;transition:all .2s var(--ease-spring);font-family:inherit}
+.seg button:hover{color:var(--ink)}
+.seg button.act{background:linear-gradient(135deg,var(--red),#8f0e2e);color:#fff;box-shadow:var(--glow-red)}
+.tbtn{border:1px solid var(--stroke);background:transparent;color:var(--ink-2);font-size:11.5px;font-weight:620;padding:5.5px 12px;border-radius:999px;cursor:pointer;transition:all .25s var(--ease-spring);font-family:inherit;white-space:nowrap}
+.tbtn:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-2px);border-color:var(--stroke-hi)}
+.tbtn.primary{background:linear-gradient(135deg,var(--red),#8f0e2e);border-color:transparent;color:#fff;box-shadow:var(--glow-red)}
+.tbtn.primary:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 0 26px rgba(255,45,85,.6)}
+
+/* 状态行 + 客户行 */
+.w-status{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--ink-3);margin-bottom:5px;padding:0 2px}
+.w-status .sd{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);animation:pulse 2.2s infinite;flex:none}
+.w-status b{color:var(--ink-2);font-weight:640}
+.w-cust{display:flex;align-items:center;gap:8px;padding:8px 11px;margin-bottom:9px;border-radius:12px;background:var(--glass-2);border:1px solid var(--stroke)}
+.w-ava{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10.5px;font-weight:740;color:#fff;background:linear-gradient(135deg,#ff2d55,#8f0e2e);position:relative}
+.w-ava::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid rgba(255,255,255,.25);animation:breath 3s infinite}
+.w-cn{line-height:1.25;min-width:0}
+.w-cn b{display:block;font-size:12px;font-weight:680}
+.w-cn small{display:block;font-size:9.5px;color:var(--ink-3)}
+.w-temp{margin-left:auto;text-align:right;flex:none}
+.w-temp b{display:block;font-size:15px;font-weight:800;color:var(--red);letter-spacing:-.02em}
+.w-temp small{display:block;font-size:9px;color:var(--ink-3)}
+
+/* 话术卡 */
+.s-head{display:flex;align-items:center;gap:8px;margin:0 2px 8px}
+.s-head b{font-size:11.5px;font-weight:720}
+.s-head span{font-size:10px;color:var(--ink-3)}
+.s-head i{margin-left:auto;width:16px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--red),transparent)}
+.scard{border-radius:13px;background:var(--card-in);border:1px solid var(--stroke);padding:10px 12px;margin-bottom:8px;position:relative;overflow:hidden;transition:all .3s var(--ease-spring)}
+.scard:hover{transform:translateX(4px);border-color:var(--stroke-hi)}
+.scard .energy{position:absolute;top:0;left:0;right:0;height:2px}
+.scard.pass .energy{background:linear-gradient(90deg,var(--green),transparent);box-shadow:0 0 10px var(--green)}
+.scard.low .energy{background:linear-gradient(90deg,var(--amber),transparent);box-shadow:0 0 10px var(--amber)}
+.scard.block .energy{background:linear-gradient(90deg,var(--red),transparent);box-shadow:0 0 10px var(--red)}
+.s-top{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.badge{font-size:9.5px;padding:2px 8px;border-radius:999px;font-weight:740;letter-spacing:.04em}
+.badge.pass{background:rgba(48,224,133,.14);color:var(--green);border:1px solid rgba(48,224,133,.35)}
+.badge.low{background:rgba(255,179,64,.14);color:var(--amber);border:1px solid rgba(255,179,64,.35)}
+.badge.block{background:rgba(255,45,85,.15);color:var(--red);border:1px solid rgba(255,45,85,.4)}
+.s-ch{font-size:9.5px;color:var(--ink-3);background:var(--glass-2);border:1px solid var(--stroke);padding:1.5px 7px;border-radius:999px}
+.s-time{margin-left:auto;font-size:9.5px;color:var(--ink-3)}
+.s-text{font-size:11.8px;line-height:1.62}
+.s-text .hl{color:var(--red);font-weight:680;background:linear-gradient(transparent 62%,var(--red-soft) 62%)}
+.s-act{display:flex;gap:6px;margin-top:8px}
+.sbtn{border:1px solid var(--stroke);background:transparent;color:var(--ink-2);font-size:10.8px;font-weight:620;padding:4.5px 11px;border-radius:999px;cursor:pointer;transition:all .22s var(--ease-spring);font-family:inherit}
+.sbtn:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-1.5px)}
+.sbtn.cp{background:linear-gradient(135deg,var(--red),#8f0e2e);border-color:transparent;color:#fff;box-shadow:var(--glow-red)}
+.sbtn.cp:hover{transform:translateY(-1.5px) scale(1.02)}
+.warn{display:flex;gap:7px;align-items:flex-start;margin-top:7px;padding:7px 10px;border-radius:10px;font-size:10.5px;line-height:1.5;color:var(--red);background:var(--red-soft);border:1px solid rgba(255,45,85,.3)}
+.warn svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;margin-top:1px}
+.win.folded{width:300px}
+
+/* 底部提示 */
+.hint{font-size:10.5px;color:var(--ink-3);display:flex;align-items:center;gap:14px}
+.hint i{width:3px;height:3px;border-radius:50%;background:var(--ink-3);flex:none}
+</style>
+</head>
+<body class="dark">
+<div class="ambient">
+  <div class="aurora"></div>
+  <div class="rings"><i></i><i></i><i></i></div>
+</div>
+
+<div class="stage">
+  <div class="demo-bar">
+    <span class="dt">AI 悬浮助手 · 交互演示</span>
+    <span class="dh">点击右上角 ⌄ 折叠 / 展开 · 主题可切换</span>
+  </div>
+  <div class="demo-theme" onclick="document.body.classList.toggle('dark');document.body.classList.toggle('light')">
+    <i></i><span>切换亮 / 暗主题</span>
+  </div>
+
+  <div class="win" id="win">
+    <div class="strip"></div>
+    <div class="w-head">
+      <span class="w-logo"><img src="logo.png" alt=""></span>
+      <span class="w-t"><b>AI 销售副驾</b><small>常驻置顶 · 可拖动</small></span>
+      <button class="w-fold" onclick="document.getElementById('win').classList.toggle('folded')">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="w-quick">
+      <span class="qd"></span>待确认 <b>3</b> 条 · 李梅等 3 位客户
+      <span class="qt">副驾值守中</span>
+    </div>
+    <div class="w-body">
+      <div class="w-in">
+        <div class="toolbar">
+          <div class="seg" id="seg">
+            <button class="act" onclick="segPick(this)">企微</button>
+            <button onclick="segPick(this)">个微</button>
+          </div>
+          <button class="tbtn" style="margin-left:auto" onclick="fakeAct(this,'已采集最新会话 ✓')">采集会话</button>
+          <button class="tbtn primary" onclick="fakeAct(this,'话术已生成 ✓')">生成话术</button>
+        </div>
+        <div class="w-status"><span class="sd"></span>已采集 <b>12 条</b> · 防抖合并为 5 轮对话</div>
+        <div class="w-cust">
+          <span class="w-ava">李</span>
+          <span class="w-cn"><b>李梅 · 启航教育</b><small>企微 external_user_88</small></span>
+          <span class="w-temp"><b>78°</b><small>高温度</small></span>
+        </div>
+
+        <div class="s-head"><b>推荐话术</b><span>3 条 · 逐条确认</span><i></i></div>
+
+        <div class="scard pass"><div class="energy"></div>
+          <div class="s-top"><span class="badge pass">PASS</span><span class="s-ch">企微</span><span class="s-time">刚刚</span></div>
+          <div class="s-text">李姐，您担心的<span class="hl">师资稳定性</span>我们是这样解决的——每位主讲老师都签了 3 年服务期，课后还有专属助教跟到孩子做完作业为止。周三下午还是晚上方便，我带孩子做个免费测评？</div>
+          <div class="s-act"><button class="sbtn cp">复制并标记已发送</button><button class="sbtn">复制</button><button class="sbtn">换一版</button></div>
+        </div>
+
+        <div class="scard low"><div class="energy"></div>
+          <div class="s-top"><span class="badge low">LOW RISK</span><span class="s-ch">个微</span><span class="s-time">2 分钟前</span></div>
+          <div class="s-text">王总，您说<span class="hl">同行报价低了 8 个点</span>——我们不比单价，比 90 天内的成交率。我把两个同行业客户的数据拉给您，看完再决定，不着急。</div>
+          <div class="s-act"><button class="sbtn cp">复制并标记已发送</button><button class="sbtn">复制</button><button class="sbtn">驳回</button></div>
+        </div>
+
+        <div class="scard block"><div class="energy"></div>
+          <div class="s-top"><span class="badge block">BLOCK</span><span class="s-ch">个微</span><span class="s-time">5 分钟前</span></div>
+          <div class="s-text" style="opacity:.55">赵芳姐，今天来我们店里体验课吗？现在就……</div>
+          <div class="warn"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17h.01"/></svg>Guard 硬拦截：破冰期连续催促 + 过度承诺，已转人工接管</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint"><span>拖动标题栏移动窗口</span><i></i><span>不自动发送 · 全部人工确认</span><i></i><span>跟随主界面深浅色</span></div>
+</div>
+
+<script>
+function segPick(b){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('act'));b.classList.add('act')}
+function fakeAct(b,msg){var o=b.textContent;b.textContent=msg;b.disabled=true;setTimeout(()=>{b.textContent=o;b.disabled=false},1400)}
+(function(){
+  var h=location.hash;
+  if(h.indexOf('folded')>-1)document.getElementById('win').classList.add('folded');
+  if(h.indexOf('light')>-1){document.body.classList.remove('dark');document.body.classList.add('light')}
+})();
+</script>
+</body>
+</html>

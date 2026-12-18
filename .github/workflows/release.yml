@@ -1,0 +1,131 @@
+name: Release
+
+# 打 tag（v*）自动构建三平台安装包并发布 Release；也支持手动触发（只出构建产物）
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+          - os: macos-13 # Intel
+            label: macos-intel
+          - os: macos-14 # Apple Silicon
+            label: macos-arm64
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 版本号：tag v1.2.0 → 1.2.0；手动触发 → 0.0.0-dev.日期时间
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-dev.$(date +%Y%m%d%H%M)"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # ---------- Windows ----------
+      - name: Install Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        run: choco install innosetup -y --no-progress
+
+      - name: Fetch Inno Chinese language file (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: >-
+          Invoke-WebRequest -UseBasicParsing
+          -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl"
+          -OutFile "ChineseSimplified.isl"
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item dist, build -Recurse -Force -ErrorAction SilentlyContinue
+          $py = (Get-Command python).Source
+          powershell -ExecutionPolicy Bypass -File build_exe.ps1 -Python $py
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAPPVERSION=$env:VERSION installer.iss
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python scripts/smoke_test.py "dist/黑虎AI签单王/黑虎AI签单王.exe"
+
+      # ---------- macOS ----------
+      - name: Build + DMG (macOS)
+        if: runner.os == 'macOS'
+        run: bash build_mac.sh "$VERSION"
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: python scripts/smoke_test.py "dist/黑虎AI签单王.app/Contents/MacOS/黑虎AI签单王"
+
+      # ---------- 产物 ----------
+      - name: Collect artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging | Out-Null
+          Copy-Item "dist/黑虎AI签单王-$($env:VERSION)-Setup.exe" staging/
+          Compress-Archive -Path "dist/黑虎AI签单王/*" -DestinationPath "staging/黑虎AI签单王-$($env:VERSION)-win-portable.zip"
+
+      - name: Collect artifacts (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir staging
+          cp "dist/黑虎AI签单王-$VERSION-mac.dmg" staging/
+
+      - name: Checksums
+        shell: bash
+        run: |
+          cd staging
+          find . -type f ! -name "SHA256SUMS.txt" -print0 |
+            xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: staging/*
+          if-no-files-found: error
+
+  release:
+    name: Publish Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --title "${TAG}" \
+            --generate-notes \
+            --verify-tag

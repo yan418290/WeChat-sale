@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>window.APP_CONFIG = __CLIENT_CONFIG__;</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>助销agent管理平台 · 编排端</title>
+<style>
+:root { --bg:#f4f6fa; --card:#fff; --line:#e2e8f0; --text:#1e293b; --muted:#64748b; --brand:#2563eb; --brand2:#3b82f6; --ok:#16a34a; --warn:#d97706; --danger:#dc2626; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+header { display:flex; align-items:center; gap:14px; padding:14px 28px; background:linear-gradient(120deg,#0f172a,#1e293b); color:#fff; }
+header h1 { font-size:18px; margin:0; }
+header .sub { font-size:12px; opacity:.8; }
+header .nav { margin-left:auto; font-size:12px; } header .nav a { color:#bfdbfe; text-decoration:none; }
+.tabs { display:flex; gap:6px; max-width:1080px; margin:16px auto 0; padding:0 18px; }
+.tab { padding:9px 18px; cursor:pointer; font-size:14px; color:var(--muted); border-radius:10px 10px 0 0; border-bottom:2px solid transparent; background:transparent; border-top:0; border-left:0; border-right:0; }
+.tab:hover { color:var(--text); background:#f1f5f9; }
+.tab.active { color:var(--brand); border-bottom-color:var(--brand); font-weight:600; }
+main { max-width:1080px; margin:0 auto 24px; padding:14px 18px 0; display:flex; flex-direction:column; gap:14px; }
+.panel { display:none; } .panel.active { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.card h2 { font-size:15px; margin:0 0 4px; }
+.card .hint { font-size:12px; color:var(--muted); margin:0 0 14px; }
+.cap-row { display:flex; align-items:flex-start; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+.cap-row:last-child { border-bottom:0; }
+.cap-main { flex:1; min-width:0; }
+.cap-name { font-size:14px; font-weight:600; }
+.cap-cat { font-size:11px; color:var(--brand); margin-left:8px; }
+.cap-desc { font-size:12px; color:var(--muted); margin-top:3px; }
+.switch { position:relative; width:42px; height:23px; flex-shrink:0; }
+.switch input { opacity:0; width:0; height:0; }
+.slider { position:absolute; cursor:pointer; inset:0; background:#cbd5e1; border-radius:999px; transition:.2s; }
+.slider:before { content:""; position:absolute; height:17px; width:17px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+.switch input:checked + .slider { background:var(--ok); }
+.switch input:checked + .slider:before { transform:translateX(19px); }
+.wf-item { border:1px solid var(--line); border-radius:10px; padding:11px 13px; margin-bottom:9px; }
+.wf-item .n { font-size:14px; font-weight:600; }
+.wf-item .steps { font-size:12px; color:var(--muted); margin-top:4px; }
+label { display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; }
+input, textarea, select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; background:#fff; }
+textarea { resize:vertical; }
+.btn { border:0; border-radius:8px; padding:9px 18px; font-size:13px; cursor:pointer; background:var(--brand); color:#fff; }
+.btn:hover { background:var(--brand2); }
+.btn.ghost { background:#fff; color:var(--text); border:1px solid var(--line); }
+.step-checks { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.step-checks label { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text); margin:0; padding:7px 9px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+.step-checks input { width:auto; }
+.filter { display:flex; gap:10px; align-items:flex-end; margin-bottom:14px; flex-wrap:wrap; }
+.filter label { margin:0; flex:0 0 auto; }
+.filter select, .filter input { width:auto; }
+.filter input { flex:1; min-width:220px; }
+.log-item { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+.log-item .head { display:flex; align-items:center; gap:8px; font-size:12px; }
+.log-item .head b { font-size:13px; }
+.log-item .time { color:var(--muted); margin-left:auto; }
+.log-item .sum { font-size:13px; color:#334155; margin-top:5px; white-space:pre-wrap; word-break:break-word; max-height:360px; overflow:auto; }
+.badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; color:#fff; }
+.badge.agent { background:#2563eb; }
+.badge.notification { background:#d97706; }
+.badge.runtime { background:#7c3aed; }
+.user-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px; }
+.user-row:last-child { border-bottom:0; }
+.user-row .uname { font-weight:600; min-width:120px; }
+.user-row .urole { font-size:11px; padding:1px 8px; border-radius:999px; color:#fff; }
+.user-row .urole.admin { background:#7c3aed; }
+.user-row .urole.member { background:#64748b; }
+.user-row .uops { margin-left:auto; display:flex; gap:8px; }
+.user-row button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:3px 10px; font-size:11px; cursor:pointer; font-family:inherit; color:#334155; }
+.user-row button.danger { color:var(--danger); border-color:#fecaca; }
+</style>
+</head>
+<body>
+<header><h1>助销agent管理平台</h1><span class="sub">编排端 · 能力 / 工作流 / 账号 / 日志</span><span class="nav"><a href="/">返回客户端</a></span></header>
+<div class="tabs">
+<button class="tab active" data-panel="cap">能力</button>
+<button class="tab" data-panel="wf">工作流</button>
+<button class="tab" data-panel="users">账号</button>
+<button class="tab" data-panel="logs">日志</button>
+<button class="tab" data-panel="wx">微信</button>
+</div>
+<main>
+<section class="panel active" id="panel-cap">
+<div class="card">
+<h2>Agent 能力</h2><p class="hint">激活/停用后，客户端左侧与 Agent 可用工具会同步变化。</p>
+<div id="capList">加载中…</div>
+</div>
+</section>
+<section class="panel" id="panel-wf">
+<div class="card">
+<h2>工作流</h2><p class="hint">把一个或多个能力编排成固定流程。</p>
+<div id="wfList">加载中…</div>
+<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
+<h2 style="font-size:14px">新建工作流</h2>
+<label>名称</label><input id="wfName" placeholder="例如：新人晨会流程">
+<label>描述（可选）</label><textarea id="wfDesc" rows="2" placeholder="一句话说明用途"></textarea>
+<label>步骤（勾选能力，按勾选顺序）</label>
+<div class="step-checks" id="wfSteps">等待能力加载…</div>
+<button class="btn" id="wfSave" style="margin-top:14px">保存工作流</button>
+</div>
+</div>
+</section>
+<section class="panel" id="panel-users">
+<div class="card">
+<h2>登录账号</h2><p class="hint">店长/管理员在这里给店员开号。<b>店员只看得到自己的数据</b>(自己的会话、以及绑定销售名下的客户/任务);<b>管理员看全部</b>。给店员选一个「绑定销售」,他才能看到该销售名下已导入的客户与任务。</p>
+<div class="filter">
+<label>用户名<input id="newUserName" autocomplete="off" spellcheck="false"></label>
+<label>密码<input id="newUserPass" type="password" autocomplete="new-password"></label>
+<label>角色<select id="newUserRole"><option value="member">店员(member)</option><option value="admin">管理员(admin)</option></select></label>
+<label>绑定销售<select id="newUserSales"><option value="">不绑定(只看自己的会话)</option></select></label>
+<button class="btn" id="userAddBtn">新建账号</button>
+</div>
+<div id="userList">加载中…</div>
+</div>
+</section>
+<section class="panel" id="panel-logs">
+<div class="card">
+<h2>日志</h2><p class="hint">聚合 Agent 事件、通知日志与运行日志，可分类检索。</p>
+<div class="filter">
+<label>分类
+<select id="logCat"><option value="all">全部</option><option value="agent">Agent 事件</option><option value="notification">通知日志</option><option value="runtime">运行日志</option></select>
+</label>
+<label>关键词<input id="logQ" placeholder="例如：task_manage / error / 某个 runId"></label>
+<button class="btn" id="logSearch">检索</button>
+<button class="btn ghost" id="logReset">重置</button>
+</div>
+<div id="logList">加载中…</div>
+</div>
+</section>
+<section class="panel" id="panel-wx">
+<div class="card">
+<h2>我的微信机器人</h2><p class="hint"><b>每个登录账号绑自己的微信机器人</b>：你在这里扫码只是把<b>你自己</b>的微信接进来，联系人与消息只有你能看到、也只有你能操作，不影响其他同事。接进来后，微信里发来的消息会走同一条 agent 链路，回答再发回微信；微信里发 /help 可以看到会话命令（/new、/sessions、/switch、/compact、/clear、/stop、/status、/whoami、/title、/bind）。</p>
+<div id="wxStatus" class="hint">加载中…</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+<button class="btn" id="wxLoginBtn">获取登录二维码</button>
+<button class="btn ghost" id="wxRefreshBtn">刷新状态</button>
+<button class="btn ghost" id="wxLogoutBtn">退出我的微信登录</button>
+</div>
+<div id="wxQrBox" style="display:none;margin-top:14px">
+<canvas id="wxQr" style="border:1px solid var(--line);border-radius:12px;background:#fff;max-width:100%"></canvas>
+<div class="hint" id="wxQrHint" style="margin-top:8px"></div>
+<div class="hint">二维码链接（手机上也可直接打开）：<a id="wxQrLink" target="_blank" rel="noreferrer"></a></div>
+</div>
+</div>
+</section>
+</main>
+<!--SHARED_FUNCTIONS-->
+<script src="/vendor/qrcode.js"></script>
+<script>
+// $ / escapeHtml / api / 登录门 都来自 base.js + auth.js(见上方 SHARED_FUNCTIONS);
+// 这里只放编排端自己的界面逻辑。
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+  t.classList.add("active");
+  $("panel-" + t.dataset.panel).classList.add("active");
+  if (t.dataset.panel === "logs") loadLogs();
+  if (t.dataset.panel === "wx") loadWeixinStatus();
+  if (t.dataset.panel === "users") loadUsers();
+}));
+
+// ── 账号管理(仅管理员;店长用这里给店员开号)──
+let me = null;
+async function loadUsers() {
+  const box = $("userList");
+  if (!box) return;
+  try {
+    // 顺带刷新"绑定销售"下拉(方便给店员选销售身份)
+    try {
+      const sales = (await api("/api/v1/sales?limit=200")).sales || [];
+      for (const sel of [$("newUserSales")]) {
+        if (!sel) continue;
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">不绑定(只看自己的会话)</option>' +
+          sales.map((s) => '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name || s.id) + '</option>').join("");
+        sel.value = cur;
+      }
+    } catch (e) { /* 销售台账取不到不影响账号列表 */ }
+    const r = await api("/api/v1/auth/users");
+    const list = r.users || [];
+    box.innerHTML = "";
+    if (!list.length) { box.innerHTML = '<div class="hint">还没有账号</div>'; return; }
+    for (const u of list) {
+      const row = document.createElement("div"); row.className = "user-row";
+      const roleCls = u.role === "admin" ? "admin" : "member";
+      const roleText = u.role === "admin" ? "管理员" : "店员";
+      const salesText = u.salesId ? ("绑定销售:" + escapeHtml(u.salesId)) : "未绑销售";
+      row.innerHTML = '<span class="uname">' + escapeHtml(u.username) + '</span>' +
+        '<span class="urole ' + roleCls + '">' + roleText + '</span>' +
+        '<span class="hint" style="margin:0">' + salesText + '</span>' +
+        '<span class="hint" style="margin:0">' + (u.enabled ? "启用" : "已停用") + '</span>' +
+        '<span class="uops"><button data-op="pwd" data-id="' + escapeHtml(u.id) + '" data-name="' + escapeHtml(u.username) + '">改密码</button>' +
+        '<button data-op="role" data-id="' + escapeHtml(u.id) + '" data-role="' + (u.role === "admin" ? "member" : "admin") + '">'
+        + (u.role === "admin" ? "降为店员" : "设为管理员") + '</button>' +
+        '<button data-op="enable" data-id="' + escapeHtml(u.id) + '" data-enabled="' + (u.enabled ? "0" : "1") + '">'
+        + (u.enabled ? "停用" : "启用") + '</button>' +
+        '<button class="danger" data-op="del" data-id="' + escapeHtml(u.id) + '" data-name="' + escapeHtml(u.username) + '">删除</button></span>';
+      box.appendChild(row);
+    }
+    box.querySelectorAll("button[data-op]").forEach(function (b) {
+      b.addEventListener("click", function () { userOp(b.dataset.op, b.dataset); });
+    });
+  } catch (e) {
+    // 非管理员:明确告知,而不是抛红
+    box.innerHTML = e.message.indexOf("管理员") >= 0 || e.message.indexOf("403") >= 0
+      ? '<div class="hint">当前登录账号不是管理员,无法管理账号。请用管理员账号登录后操作。</div>'
+      : '加载失败:' + escapeHtml(e.message);
+  }
+}
+async function userOp(op, d) {
+  try {
+    if (op === "pwd") {
+      // 用 nonce 提示串,避免浏览器把"当前保存的密码"预填进 prompt
+      const pw = prompt("给「" + d.name + "」设置新密码(至少 8 位,建议与登录密码不同):");
+      if (!pw) return;
+      if (String(pw).length < 8) { alert("密码至少 8 位"); return; }
+      await api("/api/v1/auth/users/" + encodeURIComponent(d.id), { method: "PATCH", body: JSON.stringify({ password: pw }) });
+      alert("密码已更新");
+      return;
+    }
+    if (op === "role") {
+      await api("/api/v1/auth/users/" + encodeURIComponent(d.id), { method: "PATCH", body: JSON.stringify({ role: d.role }) });
+      loadUsers(); return;
+    }
+    if (op === "enable") {
+      await api("/api/v1/auth/users/" + encodeURIComponent(d.id), { method: "PATCH", body: JSON.stringify({ enabled: d.enabled === "1" }) });
+      loadUsers(); return;
+    }
+    if (op === "del") {
+      if (!confirm("确认删除账号「" + d.name + "」?")) return;
+      await api("/api/v1/auth/users/" + encodeURIComponent(d.id), { method: "DELETE" });
+      loadUsers(); return;
+    }
+  } catch (e) { alert("操作失败:" + e.message); }
+}
+let allCaps = [];
+async function loadCapabilities() {
+  const box = $("capList");
+  try {
+    const r = await api("/api/v1/agent/capabilities");
+    allCaps = r.capabilities || [];
+    box.innerHTML = "";
+    // 工作流也在能力清单里(与目录工具同一处开关),但要能分清来源与状态:
+    // 来源=mined(模型挖掘)/manual(人工预定义),状态=draft(待审批)/enabled/disabled/rejected。
+    // 草稿与已驳回不由这里开关(后端也会拒),显示提示引导去「工作流」面板晋升。
+    const wfOriginLabel = { mined: "模型挖掘", manual: "人工预定义" };
+    const wfStatusLabel = { draft: "待审批", enabled: "已启用", disabled: "已停用", rejected: "已驳回" };
+    const wfStatusColor = { draft: "#f59e0b", enabled: "#16a34a", disabled: "#94a3b8", rejected: "#dc2626" };
+    for (const c of allCaps) {
+      const row = document.createElement("div"); row.className = "cap-row";
+      const main = document.createElement("div"); main.className = "cap-main";
+      const isWorkflow = c.kind === "workflow";
+      const tags = '<span class="cap-cat">' + escapeHtml(c.category) + '</span>'
+        + (isWorkflow
+          ? '<span class="cap-cat" style="color:#7c3aed">' + escapeHtml(wfOriginLabel[c.origin] || "人工预定义") + '</span>'
+            + '<span class="cap-cat" style="color:' + (wfStatusColor[c.status] || "#64748b") + '">' + escapeHtml(wfStatusLabel[c.status] || c.status || "") + '</span>'
+          : "");
+      main.innerHTML = '<div><span class="cap-name">' + escapeHtml(c.label) + '</span>' + tags + '</div><div class="cap-desc">' + escapeHtml(c.description) + '</div>';
+      row.appendChild(main);
+      if (isWorkflow && c.status !== "enabled" && c.status !== "disabled") {
+        const hint = document.createElement("div"); hint.className = "hint";
+        hint.textContent = c.status === "draft" ? "待审批,去「工作流」面板晋升" : "已驳回,不可调用";
+        row.appendChild(hint);
+      } else {
+        const sw = document.createElement("label"); sw.className = "switch";
+        sw.innerHTML = '<input type="checkbox" ' + (c.enabled ? "checked" : "") + '><span class="slider"></span>';
+        sw.querySelector("input").addEventListener("change", (e) => toggleCap(c.name, e.target.checked));
+        row.appendChild(sw);
+      }
+      box.appendChild(row);
+    }
+    renderWfSteps();
+  } catch (e) { box.innerHTML = "加载失败:" + escapeHtml(e.message); }
+}
+async function toggleCap(name, enabled) {
+  try {
+    const r = await api("/api/v1/console/capabilities/" + name, { method: "PUT", body: JSON.stringify({ enabled }) });
+    const cap = allCaps.find((c) => c.name === r.name); if (cap) cap.enabled = r.enabled;
+  } catch (e) { alert("操作失败:" + e.message); loadCapabilities(); }
+}
+function renderWfSteps() {
+  const box = $("wfSteps");
+  if (!allCaps.length) { box.innerHTML = "等待能力加载…"; return; }
+  box.innerHTML = "";
+  // 只有目录工具可作为工作流步骤:工作流本身(workflow_xxx)与 MCP 工具都不在
+  // runWorkflowEngine 能解析的工具表里,选它们会得到一个永远执行不了的工作流
+  const stepCaps = allCaps.filter((c) => c.kind !== "workflow" && String(c.name).indexOf("workflow_") !== 0 && String(c.name).indexOf("mcp_") !== 0);
+  if (stepCaps.length !== allCaps.length) {
+    const tip = document.createElement("div");
+    tip.className = "hint";
+    tip.textContent = "已隐藏 " + (allCaps.length - stepCaps.length) + " 项(工作流/MCP 工具不可作为步骤)";
+    box.appendChild(tip);
+  }
+  for (const c of stepCaps) {
+    const lab = document.createElement("label");
+    lab.innerHTML = '<input type="checkbox" value="' + escapeHtml(c.name) + '"> ' + escapeHtml(c.label);
+    box.appendChild(lab);
+  }
+}
+async function loadWorkflows() {
+  const box = $("wfList");
+  try {
+    const r = await api("/api/v1/console/workflows");
+    const list = r.workflows || [];
+    if (!list.length) { box.innerHTML = "<div class=\"hint\">暂无工作流</div>"; return; }
+    box.innerHTML = "";
+    for (const w of list) {
+      const d = document.createElement("div"); d.className = "wf-item";
+      const stepNames = (w.steps || []).map((s) => { const n = s && s.name ? s.name : String(s); const def = allCaps.find((c) => c.name === n); return def ? def.label : n; }).join(" → ");
+      d.innerHTML = '<div><span class="n">' + escapeHtml(w.name) + '</span> <span class="cap-cat">' + (w.enabled ? "已启用" : "已停用") + '</span></div><div class="steps">' + (stepNames ? escapeHtml(stepNames) : "未配置步骤") + '</div>';
+      box.appendChild(d);
+    }
+  } catch (e) { box.innerHTML = "加载失败:" + escapeHtml(e.message); }
+}
+$("wfSave").addEventListener("click", async () => {
+  const name = $("wfName").value.trim();
+  if (!name) { alert("请输入工作流名称"); return; }
+  const steps = [];
+  for (const chk of $("wfSteps").querySelectorAll("input:checked")) steps.push({ name: chk.value, tool: chk.value });
+  try {
+    await api("/api/v1/console/workflows", { method: "POST", body: JSON.stringify({ name, description: $("wfDesc").value.trim(), steps }) });
+    $("wfName").value = ""; $("wfDesc").value = "";
+    $("wfSteps").querySelectorAll("input").forEach((c) => { c.checked = false; });
+    loadWorkflows();
+  } catch (e) { alert("保存失败:" + e.message); }
+});
+async function loadLogs() {
+  const box = $("logList");
+  box.innerHTML = "<div class=\"hint\">加载中…</div>";
+  try {
+    const cat = $("logCat").value || "all";
+    const q = $("logQ").value.trim();
+    const r = await api("/api/v1/console/logs?category=" + encodeURIComponent(cat) + "&q=" + encodeURIComponent(q) + "&limit=200");
+    const list = r.logs || [];
+    if (!list.length) { box.innerHTML = "<div class=\"hint\">暂无日志</div>"; return; }
+    box.innerHTML = "";
+    for (const item of list) {
+      const d = document.createElement("div"); d.className = "log-item";
+      const badge = { agent: "Agent 事件", notification: "通知日志", runtime: "运行日志" }[item.category] || item.category;
+      d.innerHTML = '<div class="head"><span class="badge ' + escapeHtml(item.category) + '">' + escapeHtml(badge) + '</span><b>' + escapeHtml(item.subCategory || "") + '</b><span class="time">' + escapeHtml(new Date(item.ts).toLocaleString()) + '</span></div><div class="sum">' + escapeHtml(item.summary) + '</div>';
+      box.appendChild(d);
+    }
+  } catch (e) { box.innerHTML = "加载失败:" + escapeHtml(e.message); }
+}
+$("logSearch").addEventListener("click", loadLogs);
+$("logReset").addEventListener("click", () => { $("logCat").value = "all"; $("logQ").value = ""; loadLogs(); });
+$("logQ").addEventListener("keydown", (e) => { if (e.key === "Enter") loadLogs(); });
+// ── 微信通道：状态、扫码登录、联系人绑定 ──
+let wxLoginId = null;
+let wxPollTimer = null;
+function wxStamp(iso) { return iso ? new Date(iso).toLocaleString() : "—"; }
+async function loadWeixinStatus() {
+  const box = $("wxStatus");
+  try {
+    const s = await api("/api/v1/weixin/status");
+    if (!s.enabled) {
+      box.innerHTML = '<span class="badge" style="background:#94a3b8">未启用</span> 在 platform.config.yaml 把 weixin.enabled 设为 true 后重启服务。';
+      return s;
+    }
+    const dot = s.loggedIn ? '<span class="badge" style="background:#16a34a">已登录</span>' : '<span class="badge" style="background:#d97706">未登录</span>';
+    const polling = s.polling ? '<span class="badge" style="background:#2563eb">轮询中</span>' : '<span class="badge" style="background:#94a3b8">未轮询</span>';
+    box.innerHTML = dot + " " + polling
+      + '<div style="margin-top:6px">归属账号：' + escapeHtml(String(s.ownerId || "").slice(0, 8)) + "…（你自己的机器人）"
+      + '<div style="margin-top:2px">微信账号：' + escapeHtml(s.accountId || "—")
+      + "　已处理：" + escapeHtml(String(s.handled)) + " 条"
+      + "　最近轮询：" + escapeHtml(wxStamp(s.lastPollAt)) + "</div>"
+      + '<div style="margin-top:4px">入口：' + escapeHtml(s.baseUrl)
+      + "　自动回复：" + (s.autoReply ? "开" : "关")
+      + "　白名单：" + (s.allowFromCount ? s.allowFromCount + " 人" : "不限") + "</div>"
+      + (s.lastError ? '<div style="margin-top:6px;color:#dc2626">最近错误：' + escapeHtml(s.lastError) + "</div>" : "");
+    return s;
+  } catch (e) { box.innerHTML = "加载失败：" + escapeHtml(e.message); return null; }
+}
+function drawWeixinQr(ticket) {
+  const canvas = $("wxQr");
+  try {
+    QRLite.drawToCanvas(canvas, ticket.qrcodeUrl, { ecc: "M", scale: 6, quietZone: 3 });
+    $("wxQrBox").style.display = "block";
+    $("wxQrHint").textContent = "用微信扫码并在手机上确认；二维码状态每秒刷新。";
+  } catch (e) {
+    $("wxQrHint").textContent = "二维码渲染失败：" + e.message + "（可直接打开下面的链接）";
+  }
+  const link = $("wxQrLink");
+  link.href = ticket.qrcodeUrl;
+  link.textContent = "在手机微信中打开登录链接";
+}
+function stopWeixinPoll() { if (wxPollTimer) { clearInterval(wxPollTimer); wxPollTimer = null; } }
+async function pollWeixinLogin() {
+  if (!wxLoginId) return;
+  try {
+    const t = await api("/api/v1/weixin/login/" + encodeURIComponent(wxLoginId));
+    if (t.status === "confirmed") {
+      stopWeixinPoll();
+      $("wxQrHint").textContent = "已登录，账号 " + t.accountId + "；开始轮询微信消息。";
+      $("wxQrBox").style.display = "none";
+      loadWeixinStatus();
+    } else if (t.status === "expired" || t.status === "failed") {
+      stopWeixinPoll();
+      $("wxQrHint").textContent = t.error || "二维码已失效，请重新获取。";
+    } else if (t.status === "scaned") {
+      $("wxQrHint").textContent = "已扫码，请在微信里确认…";
+    }
+  } catch (e) { /* 单次轮询失败不打断，等下一轮 */ }
+}
+async function startWeixinLogin() {
+  stopWeixinPoll();
+  const btn = $("wxLoginBtn");
+  btn.disabled = true;
+  try {
+    const ticket = await api("/api/v1/weixin/login");
+    wxLoginId = ticket.id;
+    drawWeixinQr(ticket);
+    wxPollTimer = setInterval(pollWeixinLogin, 1000);
+  } catch (e) {
+    alert("获取二维码失败：" + e.message);
+  } finally { btn.disabled = false; }
+}
+$("wxRefreshBtn").addEventListener("click", loadWeixinStatus);
+$("wxLoginBtn").addEventListener("click", startWeixinLogin);
+$("wxLogoutBtn").addEventListener("click", async () => {
+  stopWeixinPoll();
+  try { await api("/api/v1/weixin/logout", { method: "POST", body: "{}" }); } catch (e) { alert("退出失败：" + e.message); }
+  $("wxQrBox").style.display = "none";
+  loadWeixinStatus();
+});
+$("userAddBtn").addEventListener("click", async () => {
+  const username = $("newUserName").value.trim();
+  const password = $("newUserPass").value;
+  const role = $("newUserRole").value;
+  if (username.length < 2) { alert("用户名至少 2 个字符"); return; }
+  if (password.length < 8) { alert("密码至少 8 位"); return; }
+  try {
+    const salesId = $("newUserSales") ? $("newUserSales").value : "";
+    await api("/api/v1/auth/users", { method: "POST", body: JSON.stringify({ username, password, role, salesId }) });
+    $("newUserName").value = ""; $("newUserPass").value = "";
+    loadUsers();
+  } catch (e) { alert("新建失败:" + e.message); }
+});
+
+// 登录门:未登录只显示登录卡片(不再先渲染整页再盖遮罩)
+(async () => {
+  if (!(await hsEnsureLoggedIn())) return;
+  try { me = await api("/api/v1/auth/me"); } catch (e) { /* 拿不到就当非管理员 */ }
+  // 非管理员:账号面板给出明确提示(接口本来就会 403,这里提前说清)
+  loadWeixinStatus();
+  loadCapabilities(); loadWorkflows(); loadLogs(); loadUsers();
+})();
+</script>
+</body>
+</html>

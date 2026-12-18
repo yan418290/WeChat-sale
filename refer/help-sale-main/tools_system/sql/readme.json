@@ -1,0 +1,35 @@
+{
+  "name": "sql",
+  "label": "操作业务数据库",
+  "description": "执行一条 SQL(默认只读)。写操作需 readOnly=false + confirmWrite=true;DDL/权限/运维语句(DDL、GRANT、ATTACH、SET、LOAD 等)、危险函数(LOAD_FILE、INTO OUTFILE、SLEEP)、多语句一律拦截;PRAGMA 只允许 table_info 这类查询型;UPDATE/DELETE 必须带 WHERE 且拒绝恒真条件。服务端会按当前登录账号强制追加可见范围条件(店员只能查自己名下数据),无法按归属收敛的表、CTE 与子查询一律拒绝,店员的写操作也一律拒绝;读语句会自动补 LIMIT(tools.sql.maxRows),单条执行超时 tools.sql.timeoutMs。",
+  "description_language": "zh",
+  "category": "数据库",
+  "parameters": {
+    "type": "object",
+    "required": ["sql"],
+    "properties": {
+      "sql": {
+        "type": "string",
+        "description": "单条 SQL,例如 SELECT * FROM customers LIMIT 10"
+      },
+      "values": {
+        "type": "array",
+        "description": "SQL 中 ? 占位符对应的值(按出现顺序)"
+      },
+      "readOnly": {
+        "type": "boolean",
+        "default": true,
+        "description": "默认只读:写操作(INSERT/UPDATE/DELETE/REPLACE)必须显式传 false"
+      },
+      "confirmWrite": {
+        "type": "boolean",
+        "default": false,
+        "description": "写操作必须显式传 true 二次确认;UPDATE/DELETE 还需要 WHERE 且不能是恒真条件"
+      }
+    }
+  },
+  "entry": "main.ts",
+  "function_list": ["main.execute"],
+  "toggleable": true,
+  "requiresScope": true
+}

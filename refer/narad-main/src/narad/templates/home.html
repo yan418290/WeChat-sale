@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Today - Narad{% endblock %}
+{% block content %}
+<section class="grid two">
+  <div>
+    <div class="section-head">
+      <h1>Today</h1>
+      <a class="button" href="/contacts">Add contact</a>
+    </div>
+
+    <h2>Overdue</h2>
+    {% set tasks = today.overdue %}
+    {% include "_task_list.html" with context %}
+
+    <h2>Due Today</h2>
+    {% set tasks = today.due %}
+    {% include "_task_list.html" with context %}
+
+    <h2>Recent Notes</h2>
+    <div class="list">
+      {% for item in today.recent %}
+        <article class="row">
+          <div>
+            <strong>{{ item.contact_name or item.organization_name or item.kind }}</strong>
+            <p>{{ item.body }}</p>
+          </div>
+          <span>{{ item.occurred_at }}</span>
+        </article>
+      {% else %}
+        <p class="muted">No notes yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <aside>
+    <h2>Open Tasks</h2>
+    {% set tasks = open_tasks %}
+    {% include "_task_list.html" with context %}
+
+    <h2>Recent Contacts</h2>
+    <div class="list compact">
+      {% for contact in contacts %}
+        <a class="row" href="/contacts/{{ contact.id }}">
+          <strong>{{ contact.name }}</strong>
+          <span>{{ contact.organization_name or "" }}</span>
+        </a>
+      {% else %}
+        <p class="muted">No contacts yet.</p>
+      {% endfor %}
+    </div>
+  </aside>
+</section>
+{% endblock %}

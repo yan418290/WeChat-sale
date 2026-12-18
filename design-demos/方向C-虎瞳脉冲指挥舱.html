@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黑虎AI签单王 · 方向C 虎瞳脉冲指挥舱（亮/暗双主题）</title>
+<style>
+/* ============ 方向C · 虎瞳脉冲指挥舱 ============
+   双主题玻璃拟态（默认暗，右上角可切亮）
+   动效拉满：极光底、呼吸光圈、数字滚动、弹簧交互、HUD 环
+   红色是唯一强调色，呼应虎瞳 */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ease-spring:cubic-bezier(.34,1.56,.5,1);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+}
+body.dark{
+  --bg:#07070b;
+  --ink:#f4f5f9;--ink-2:#a8acbe;--ink-3:#6c7086;
+  --red:#ff2d55;--red-soft:rgba(255,45,85,.15);
+  --amber:#ffb340;--green:#30e085;
+  --glass:rgba(255,255,255,.045);--glass-2:rgba(255,255,255,.08);
+  --stroke:rgba(255,255,255,.10);--stroke-hi:rgba(255,255,255,.2);
+  --card-in:rgba(0,0,0,.24);
+  --shadow:0 20px 50px -20px rgba(0,0,0,.7);
+  --glow-red:0 0 22px rgba(255,45,85,.45);
+}
+body.light{
+  --bg:#f0f1f7;
+  --ink:#1a1c25;--ink-2:#565a6c;--ink-3:#989caa;
+  --red:#e0193c;--red-soft:rgba(224,25,60,.10);
+  --amber:#c77800;--green:#0b9d5c;
+  --glass:rgba(255,255,255,.55);--glass-2:rgba(255,255,255,.78);
+  --stroke:rgba(255,255,255,.9);--stroke-hi:rgba(26,28,37,.1);
+  --card-in:rgba(255,255,255,.6);
+  --shadow:0 20px 46px -20px rgba(40,20,60,.18);
+  --glow-red:0 6px 18px -6px rgba(224,25,60,.5);
+}
+html,body{height:100%}
+body{font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);overflow:hidden;font-size:14px;line-height:1.55;
+  transition:background .6s var(--ease-out),color .6s var(--ease-out);
+  -webkit-font-smoothing:antialiased}
+
+/* ── 极光底 + 扫描线 ── */
+.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.aurora{position:absolute;inset:-30%;background:
+  conic-gradient(from 210deg at 30% 35%,rgba(255,45,85,.20),transparent 25%),
+  conic-gradient(from 40deg at 75% 70%,rgba(255,140,60,.13),transparent 30%),
+  conic-gradient(from 300deg at 60% 20%,rgba(120,80,255,.12),transparent 28%);
+  filter:blur(70px);animation:aur 18s linear infinite}
+@keyframes aur{0%{transform:rotate(0deg) scale(1)}100%{transform:rotate(360deg) scale(1.08)}}
+body.light .aurora{opacity:.5}
+.scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.012) 3px 4px)}
+body.light .scan{background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(26,28,37,.02) 3px 4px)}
+.rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.rings i{position:absolute;border:1px solid rgba(255,255,255,.035);border-radius:50%}
+body.light .rings i{border-color:rgba(26,28,37,.04)}
+.rings i:nth-child(1){width:420px;height:420px;animation:breath 6s var(--ease-out) infinite}
+.rings i:nth-child(2){width:640px;height:640px;animation:breath 6s var(--ease-out) infinite .8s}
+.rings i:nth-child(3){width:880px;height:880px;animation:breath 6s var(--ease-out) infinite 1.6s}
+@keyframes breath{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.04);opacity:1}}
+
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);
+  border:1px solid var(--stroke);border-radius:20px;box-shadow:var(--shadow);position:relative;transition:background .6s var(--ease-out),border-color .6s var(--ease-out)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent 16%);opacity:.5}
+
+.app{position:relative;z-index:1;display:grid;grid-template-columns:var(--railw) 1fr 340px;grid-template-rows:minmax(0,1fr);gap:16px;height:100vh;padding:16px}
+
+/* ── 侧边栏：76px 图标态 ↔ 206px 展开态（可折叠） ── */
+body{--railw:76px}
+body.nav-open{--railw:206px}
+.rail-nav{display:flex;flex-direction:column;align-items:center;padding:16px 12px;gap:8px;overflow:hidden}
+body.nav-open .rail-nav{align-items:stretch}
+.rn-logo{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;position:relative;margin-bottom:6px;flex:none}
+body.nav-open .rn-logo{justify-content:flex-start}
+/* logo 底衬：暖白光板 + 红晕，黑虎头像在暗底也可读 */
+.lg-disc{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 32%,#ffffff,#ffe9ec 50%,#f3b3c0 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.4),0 6px 20px -6px rgba(255,45,85,.55);
+  animation:discGlow 3.4s ease-in-out infinite}
+@keyframes discGlow{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.4),0 6px 20px -6px rgba(255,45,85,.45),0 0 10px rgba(255,45,85,.2)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.5),0 6px 26px -4px rgba(255,45,85,.8),0 0 24px rgba(255,45,85,.45)}}
+body.light .lg-disc{animation:none;box-shadow:0 8px 18px -8px rgba(224,25,60,.4),0 0 0 1px rgba(255,255,255,.85)}
+.lg-disc img{width:44px;height:44px;display:block}
+.rn-logo .lg-t{display:none;line-height:1.2;min-width:0}
+body.nav-open .rn-logo .lg-t{display:block;animation:lblIn .4s var(--ease-out) .12s both}
+.lg-t b{display:block;font-size:12.5px;font-weight:760}
+.lg-t small{display:block;font-size:9px;color:var(--ink-3);letter-spacing:.08em}
+.rn-fold{height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:9px;width:46px;flex:none;color:var(--ink-3);cursor:pointer;border:1px dashed var(--stroke-hi);transition:all .3s var(--ease-spring);margin-bottom:4px}
+body.nav-open .rn-fold{width:100%;padding:0 14px;justify-content:flex-start}
+.rn-fold svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .45s var(--ease-spring)}
+body.nav-open .rn-fold svg{transform:rotate(180deg)}
+body.nav-open .rn-fold .lb-c{display:none}
+.rn-fold:hover{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+.rn-item{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0;width:46px;flex:none;color:var(--ink-3);cursor:pointer;position:relative;transition:all .35s var(--ease-spring)}
+body.nav-open .rn-item{width:100%;padding:0 14px}
+.rn-item svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rn-label{font-size:12.5px;font-weight:620;white-space:nowrap;display:none}
+body.nav-open .rn-label{display:inline;animation:lblIn .4s var(--ease-out) .12s both}
+@keyframes lblIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.rn-item:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-3px)}
+body.nav-open .rn-item:hover{transform:translateX(3px)}
+.rn-item.active{color:#fff;background:linear-gradient(135deg,var(--red),#8f0e2e);box-shadow:var(--glow-red);transform:translateY(0) scale(1.02)}
+.rn-item .pip{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 2s infinite}
+body.nav-open .rn-item .pip{top:12px;right:13px}
+.rn-item.active .pip{background:#fff;box-shadow:0 0 8px #fff}
+.rn-sp{flex:1}
+.rn-theme{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0;width:46px;flex:none;color:var(--ink-2);cursor:pointer;border:1px solid var(--stroke);transition:all .3s;overflow:hidden}
+body.nav-open .rn-theme{width:100%;padding:0 14px;justify-content:flex-start}
+.rn-theme:hover{color:var(--ink);border-color:var(--stroke-hi)}
+.rn-theme svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+body.dark .rn-theme .sun{display:block}body.dark .rn-theme .moon{display:none}
+body.light .rn-theme .sun{display:none}body.light .rn-theme .moon{display:block}
+
+/* ── 主区 ── */
+.main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.topbar{display:flex;align-items:center;gap:12px;padding:11px 18px}
+.page-t{font-size:16px;font-weight:760;letter-spacing:.01em}
+.page-t small{display:block;font-size:11px;color:var(--ink-3);font-weight:500;margin-top:1px}
+.pill{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);background:var(--glass-2);border:1px solid var(--stroke);padding:6px 13px;border-radius:999px;font-weight:560}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2.2s infinite}
+.dot.r{background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.85)}}
+.topbar .sp{flex:1}
+.clockbox{text-align:right;font-variant-numeric:tabular-nums}
+.clockbox .t{font-size:17px;font-weight:740;letter-spacing:-.01em}
+.clockbox .d{font-size:10.5px;color:var(--ink-3)}
+
+/* HUD KPI —— 带流动描边 */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.kpi{padding:15px 17px;overflow:hidden;transition:transform .35s var(--ease-spring)}
+.kpi:hover{transform:translateY(-5px) scale(1.015)}
+.kpi .flow{position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,45,85,.55) 50%,transparent 70%);
+  background-size:250% 100%;background-position:120% 0;opacity:0;transition:opacity .3s;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.kpi:hover .flow{opacity:1;animation:flow 1.8s linear infinite}
+@keyframes flow{0%{background-position:120% 0}100%{background-position:-60% 0}}
+.kpi .kl{font-size:11.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.kpi .kv{font-size:31px;font-weight:800;letter-spacing:-.035em;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.05}
+.kpi .kv em{font-style:normal;font-size:12.5px;color:var(--ink-3);font-weight:520;letter-spacing:0}
+.kpi .kd{font-size:11px;color:var(--ink-3);margin-top:4px}
+.k-red .kv{color:var(--red);text-shadow:0 0 26px rgba(255,45,85,.4)}
+.k-amber .kv{color:var(--amber)}
+.k-green .kv{color:var(--green)}
+.kpi .orb{position:absolute;width:110px;height:110px;border-radius:50%;right:-36px;top:-42px;filter:blur(30px);background:radial-gradient(circle,rgba(255,45,85,.4),transparent 70%);opacity:.5;animation:breath 5s ease-in-out infinite}
+
+/* 列 */
+.cols{display:grid;grid-template-columns:1.45fr 1fr;grid-template-rows:minmax(0,1fr);gap:14px;flex:1;min-height:0}
+.card{display:flex;flex-direction:column;min-height:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 17px 9px}
+.card-h h3{font-size:14px;font-weight:720}
+.card-h .sub{font-size:11px;color:var(--ink-3)}
+.card-h .more{margin-left:auto;font-size:11.5px;color:var(--ink-3);cursor:pointer}
+.card-h .more:hover{color:var(--red)}
+.card-b{padding:2px 13px 13px;overflow-y:auto;flex:1;scrollbar-width:thin}
+.card-b::-webkit-scrollbar{width:5px}
+.card-b::-webkit-scrollbar-thumb{background:rgba(255,45,85,.25);border-radius:99px}
+
+/* 待确认卡 —— 悬浮玻璃 + 三态能量条 */
+.pcard{border-radius:15px;background:var(--card-in);border:1px solid var(--stroke);padding:13px 15px;margin-bottom:11px;position:relative;overflow:hidden;transition:all .35s var(--ease-spring)}
+.pcard:hover{transform:translateX(5px);border-color:var(--stroke-hi);box-shadow:0 14px 34px -14px rgba(0,0,0,.5)}
+.pcard .energy{position:absolute;top:0;left:0;right:0;height:2.5px}
+.pcard.pass .energy{background:linear-gradient(90deg,var(--green),transparent);box-shadow:0 0 12px var(--green)}
+.pcard.low .energy{background:linear-gradient(90deg,var(--amber),transparent);box-shadow:0 0 12px var(--amber)}
+.pcard.block .energy{background:linear-gradient(90deg,var(--red),transparent);box-shadow:0 0 12px var(--red)}
+.p-top{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.ava-s{width:31px;height:31px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:740;font-size:12px;color:#fff;position:relative}
+.ava-s.a1{background:linear-gradient(135deg,#ff2d55,#8f0e2e)}
+.ava-s.a2{background:linear-gradient(135deg,#7c5cff,#3a2a8a)}
+.ava-s.a3{background:linear-gradient(135deg,#ffb340,#9a5a08)}
+.ava-s::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid rgba(255,255,255,.2);animation:breath 3s infinite}
+.p-name{font-weight:660;font-size:13px}
+.p-meta{font-size:10.5px;color:var(--ink-3)}
+.badge{font-size:10px;padding:2.5px 9px;border-radius:999px;font-weight:700;letter-spacing:.03em}
+.badge.pass{background:rgba(48,224,133,.14);color:var(--green);border:1px solid rgba(48,224,133,.35)}
+.badge.low{background:rgba(255,179,64,.14);color:var(--amber);border:1px solid rgba(255,179,64,.35)}
+.badge.block{background:rgba(255,45,85,.15);color:var(--red);border:1px solid rgba(255,45,85,.4)}
+.badge.ch{background:var(--glass-2);color:var(--ink-2);border:1px solid var(--stroke)}
+.p-time{margin-left:auto;font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+/* HUD 阶段轨道 */
+.orbit{display:flex;align-items:center;gap:0;margin:4px 0 9px}
+.o-node{width:9px;height:9px;border-radius:50%;border:2px solid var(--stroke-hi);flex:none;position:relative}
+.o-node.done{background:var(--red);border-color:var(--red);box-shadow:0 0 8px rgba(255,45,85,.6)}
+.o-node.cur{border-color:var(--red);background:var(--red-soft)}
+.o-node.cur::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--red);animation:ripple 1.8s var(--ease-out) infinite}
+@keyframes ripple{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.7);opacity:0}}
+.o-link{flex:1;height:2px;background:var(--stroke);position:relative;overflow:hidden}
+.o-link.done::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--red),#ff8098)}
+.o-link.dash::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--stroke-hi) 0 5px,transparent 5px 10px)}
+.o-lbl{font-size:10px;color:var(--ink-3);margin-left:8px;flex:none}
+.p-text{font-size:12.8px;line-height:1.68;color:var(--ink);background:var(--glass-2);border:1px solid var(--stroke);border-radius:11px;padding:10px 13px}
+.p-text .hl{background:linear-gradient(transparent 60%,var(--red-soft) 60%);font-weight:660;color:var(--red)}
+.p-why{font-size:10.8px;color:var(--ink-3);margin-top:7px;display:flex;gap:6px;align-items:center}
+.p-why svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+.p-act{display:flex;gap:7px;margin-top:10px}
+.btn{border:1px solid var(--stroke);background:transparent;color:var(--ink-2);font-size:11.8px;padding:6.5px 14px;border-radius:999px;cursor:pointer;font-weight:600;transition:all .25s var(--ease-spring);font-family:inherit}
+.btn:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-2px);border-color:var(--stroke-hi)}
+.btn.primary{background:linear-gradient(135deg,var(--red),#8f0e2e);border-color:transparent;color:#fff;box-shadow:var(--glow-red)}
+.btn.primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 0 30px rgba(255,45,85,.6)}
+
+/* 右栏 */
+.rail{display:flex;flex-direction:column;gap:14px;min-height:0}
+.temp-card{padding:15px 17px}
+.temp-wrap{display:flex;align-items:center;gap:15px}
+.radar{width:88px;height:88px;flex:none;position:relative}
+.radar svg{transform:rotate(-90deg)}
+.radar .track{stroke:var(--stroke);fill:none;stroke-width:6}
+.radar .val{stroke:url(#gR);fill:none;stroke-width:6;stroke-linecap:round;stroke-dasharray:214;stroke-dashoffset:64;filter:drop-shadow(0 0 6px rgba(255,45,85,.7));transition:stroke-dashoffset 1.4s var(--ease-out)}
+.radar .blip{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--red);top:16px;right:20px;box-shadow:0 0 10px var(--red);animation:blip 2s infinite}
+@keyframes blip{0%,100%{opacity:1}50%{opacity:.3}}
+.temp-num{font-size:27px;font-weight:800;color:var(--red);letter-spacing:-.02em}
+.temp-lv{font-size:11.5px;color:var(--ink-2)}
+.temp-lv small{display:block;color:var(--ink-3);font-size:10.5px;margin-top:2px}
+.d11{display:grid;grid-template-columns:repeat(11,1fr);gap:3.5px;margin-top:13px}
+.d11 i{height:26px;border-radius:4px;background:var(--glass-2);position:relative;overflow:hidden;cursor:pointer;transition:transform .25s var(--ease-spring)}
+.d11 i:hover{transform:scaleY(1.3)}
+.d11 i b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--red),#8f0e2e);display:block;animation:grow 1.2s var(--ease-out) both;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.d11-cap{font-size:10px;color:var(--ink-3);margin-top:5px;display:flex;justify-content:space-between}
+/* 会话 */
+.chat{display:flex;flex-direction:column;gap:9px;padding:4px 2px}
+.msg{max-width:84%;padding:8.5px 13px;border-radius:15px;font-size:12.8px;line-height:1.6;animation:msgIn .55s var(--ease-spring) both}
+.msg.them{align-self:flex-start;background:var(--glass-2);border:1px solid var(--stroke);border-bottom-left-radius:5px}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--red),#8f0e2e);color:#fff;border-bottom-right-radius:5px;box-shadow:var(--glow-red)}
+@keyframes msgIn{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+.msg .mt{display:block;font-size:9.5px;margin-top:3px;opacity:.75}
+.typing{display:flex;gap:4px;align-self:flex-start;padding:9px 14px;background:var(--glass-2);border-radius:15px;border:1px solid var(--stroke)}
+.typing i{width:5.5px;height:5.5px;border-radius:50%;background:var(--ink-2);animation:tp 1.3s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+/* 待办 */
+.todo{display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:12px;cursor:pointer;transition:all .25s}
+.todo:hover{background:var(--glass-2);transform:translateX(3px)}
+.todo .cb{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--stroke-hi);flex:none;transition:all .25s}
+.todo:hover .cb{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+.todo .tt{font-size:12px}
+.todo .tt small{display:block;color:var(--ink-3);font-size:10px}
+.todo .when{margin-left:auto;font-size:10px;color:var(--amber);font-weight:660}
+/* 截图模式（hash 含 shot）：关闭入场动画，确保 headless 截到最终态 */
+body.shot .rn-label,body.shot .lg-t,body.shot .msg,body.shot .d11 i b{animation:none!important;opacity:1;transform:none}
+
+</style>
+</head>
+<body class="dark">
+<div class="ambient">
+  <div class="aurora"></div>
+  <div class="rings"><i></i><i></i><i></i></div>
+  <div class="scan"></div>
+</div>
+
+<div class="app">
+  <!-- 侧边栏：可折叠图标态 / 展开标签态 -->
+  <aside class="glass rail-nav">
+    <div class="rn-logo">
+      <span class="lg-disc"><img src="logo.png" alt="黑虎"></span>
+      <span class="lg-t"><b>黑虎AI签单王</b><small>SALES OS · V2.4</small></span>
+    </div>
+    <div class="rn-fold" onclick="toggleNav()" title="展开 / 收起侧边栏">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span class="rn-label lb-c">展开菜单</span><span class="rn-label lb-o">收起菜单</span>
+    </div>
+    <div class="rn-item active"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span class="rn-label">作战室</span><span class="pip"></span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 1 1-4-6.9"/><path d="M8 12h8M8 9h5"/></svg><span class="rn-label">客户雷达</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg><span class="rn-label">客户档案</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/></svg><span class="rn-label">存量导入</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/></svg><span class="rn-label">知识库</span><span class="pip"></span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="rn-label">异议库</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><path d="M15 10l4.5-2.5v9L15 14M4 8h11v8H4z"/><circle cx="19" cy="16" r="2.5"/></svg><span class="rn-label">销售陪练</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="12" rx="3"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/><path d="M12 7V4"/></svg><span class="rn-label">智能体</span></div>
+    <div class="rn-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="rn-label">设置</span></div>
+    <div class="rn-sp"></div>
+    <div class="rn-theme" onclick="document.body.classList.toggle('dark');document.body.classList.toggle('light')">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5m0 14v2.5M2.5 12H5m14 0h2.5M4.8 4.8l1.8 1.8m10.8 10.8l1.8 1.8m0-14.4l-1.8 1.8M6.6 17.4l-1.8 1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
+      <span class="rn-label">亮 / 暗主题</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="glass topbar">
+      <div class="page-t">作战室<small>待人工确认 · 双渠道值守 08:00 – 23:00</small></div>
+      <div class="pill"><span class="dot"></span>渠道在线 · 企微</div>
+      <div class="pill"><span class="dot"></span>渠道在线 · 个微</div>
+      <div class="pill" style="color:var(--amber)"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>演示模式</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41:07</div><div class="d">值守 08:00 – 23:00</div></div>
+    </div>
+
+    <div class="kpis">
+      <div class="glass kpi k-red"><div class="flow"></div><div class="orb"></div>
+        <div class="kl">待人工确认</div><div class="kv">3<em> 条</em></div><div class="kd">1 条低风险需复核</div>
+      </div>
+      <div class="glass kpi k-green"><div class="flow"></div>
+        <div class="kl">今日待办</div><div class="kv">3<em> 项</em></div><div class="kd">回访 2 · 补录 1</div>
+      </div>
+      <div class="glass kpi k-amber"><div class="flow"></div>
+        <div class="kl">近 30 天成交</div><div class="kv">2<em> 单</em></div><div class="kd">¥ 46,800</div>
+      </div>
+      <div class="glass kpi"><div class="flow"></div>
+        <div class="kl">客户总数</div><div class="kv">127<em> 人</em></div><div class="kd">高温待跟 9 人</div>
+      </div>
+    </div>
+
+    <div class="cols">
+      <div class="glass card">
+        <div class="card-h"><h3>待人工确认</h3><span class="sub">Guard 三态门控 · 人工确认发送</span><span class="more">全部</span></div>
+        <div class="p-why" style="margin:0 17px 10px;font-size:11px;color:var(--ink-2);background:var(--red-soft);border:1px solid var(--stroke);border-radius:11px;padding:8px 12px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>点「复制话术」→ 到微信 / 企业微信窗口粘贴发送 → 回来点「已发送」记录出站 · 本程序不会替你发消息</div>
+        <div class="card-b">
+          <div class="pcard pass"><div class="energy"></div>
+            <div class="p-top">
+              <div class="ava-s a1">李</div>
+              <div><div class="p-name">李梅 · 启航教育</div><div class="p-meta">企微 external_user_88 · 高温度 78°</div></div>
+              <span class="badge pass">PASS</span><span class="p-time">2 分钟前</span>
+            </div>
+            <div class="orbit">
+              <span class="o-node done"></span><span class="o-link done"></span>
+              <span class="o-node done"></span><span class="o-link done"></span>
+              <span class="o-node cur"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span>
+              <span class="o-lbl">意向确认 62%</span>
+            </div>
+            <div class="p-text">李姐，您担心的<span class="hl">师资稳定性</span>我们是这样解决的——每位主讲老师都签了 3 年服务期，而且课后有专属助教跟到孩子做完作业为止。您看周三下午还是晚上方便，我带孩子做个免费测评？</div>
+            <div class="p-why"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>命中异议「师资稳定性」· BM25 匹配 0.91 · 防抖合并 2 条消息</div>
+            <div class="p-act"><button class="btn primary">复制并标记已发送</button><button class="btn">换一版</button><button class="btn">编辑</button></div>
+          </div>
+
+          <div class="pcard low"><div class="energy"></div>
+            <div class="p-top">
+              <div class="ava-s a2">王</div>
+              <div><div class="p-name">王强 · 鸿泰贸易</div><div class="p-meta">个微 wxid_hongtai · 中温度 45°</div></div>
+              <span class="badge low">LOW RISK</span><span class="p-time">8 分钟前</span>
+            </div>
+            <div class="orbit">
+              <span class="o-node done"></span><span class="o-link done"></span>
+              <span class="o-node cur"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span>
+              <span class="o-lbl">报价谈判 41%</span>
+            </div>
+            <div class="p-text">王总，您说<span class="hl">同行报价低了 8 个点</span>——我们不比单价，比的是 90 天内的成交率。我把隔壁行业两个客户的数据拉给您，看完您再决定，不着急。</div>
+            <div class="p-why"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17h.01"/></svg>涉及价格对比表述 · 触发低风险规则 R3，建议人工复核</div>
+            <div class="p-act"><button class="btn primary">复制并标记已发送</button><button class="btn">换一版</button><button class="btn">驳回</button></div>
+          </div>
+
+          <div class="pcard block"><div class="energy"></div>
+            <div class="p-top">
+              <div class="ava-s a3">赵</div>
+              <div><div class="p-name">赵芳 · 私教会员</div><div class="p-meta">个微 zf_0321 · 低温 18°</div></div>
+              <span class="badge block">BLOCK</span><span class="p-time">15 分钟前</span>
+            </div>
+            <div class="orbit">
+              <span class="o-node cur"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span><span class="o-link dash"></span>
+              <span class="o-node"></span>
+              <span class="o-lbl">破冰期 12%</span>
+            </div>
+            <div class="p-text" style="opacity:.6">赵芳姐，今天来我们店里体验课吗？现……（<b style="color:var(--red)">命中硬规则：破冰期连续催促，违规过度承诺</b>）</div>
+            <div class="p-why"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Guard 硬拦截：禁用语「现在就来」+ 压迫式开场 · 已转人工</div>
+            <div class="p-act"><button class="btn">查看拦截原因</button><button class="btn">人工接管</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail">
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 11px"><h3>李梅 · 客户分析</h3><span class="sub">温度雷达 · 11 维</span></div>
+          <div class="temp-wrap">
+            <div class="radar">
+              <svg width="88" height="88" viewBox="0 0 88 88">
+                <defs><linearGradient id="gR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#ff9db0"/></linearGradient></defs>
+                <circle class="track" cx="44" cy="44" r="34"/>
+                <circle class="val" cx="44" cy="44" r="34"/>
+              </svg>
+              <span class="blip"></span>
+            </div>
+            <div>
+              <div class="temp-num">78°</div>
+              <div class="temp-lv">高温度 · 意向确认期<small>较昨日 +6° · 触达 4/7 天</small></div>
+            </div>
+          </div>
+          <div class="d11">
+            <i><b style="height:80%"></b></i><i><b style="height:62%"></b></i><i><b style="height:71%"></b></i><i><b style="height:44%"></b></i><i><b style="height:88%"></b></i><i><b style="height:30%"></b></i><i><b style="height:55%"></b></i><i><b style="height:67%"></b></i><i><b style="height:40%"></b></i><i><b style="height:74%"></b></i><i><b style="height:52%"></b></i>
+          </div>
+          <div class="d11-cap"><span>需求·预算·决策权·时机·竞品…</span><span>11 维</span></div>
+        </div>
+
+        <div class="glass card" style="flex:1">
+          <div class="card-h"><h3>当前会话</h3><span class="sub">客户 · 对话记录 · 防抖已合并</span></div>
+          <div class="card-b">
+            <div class="chat">
+              <div class="msg them">你们老师会不会中途换人啊？之前那个机构说得好好的，结果半年就换了。<span class="mt">20:33</span></div>
+              <div class="msg them">而且价格比你们便宜的也有<span class="mt">20:33</span></div>
+              <div class="msg me">李姐，师资稳定性我们是这样解决的——每位主讲都签了 3 年服务期，课后还有专属助教跟到孩子做完作业。<span class="mt">20:36 · 已发送</span></div>
+              <div class="typing"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 9px"><h3>今日待办</h3><span class="sub">收件箱 · 3 项</span></div>
+          <div class="todo"><div class="cb"></div><div class="tt">回访 王强（报价谈判）<small>冷却 2 天 · 温度 45°</small></div><span class="when">14:00</span></div>
+          <div class="todo"><div class="cb"></div><div class="tt">给陈总发方案 v2<small>昨天承诺今天给</small></div><span class="when">16:30</span></div>
+          <div class="todo"><div class="cb"></div><div class="tt">登记昨天成交 · 周姐<small>金额待补录</small></div><span class="when">随时</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>function toggleNav(){document.body.classList.toggle('nav-open')}
+(function(){var h=location.hash;
+if(h.indexOf('open')>-1)document.body.classList.add('nav-open');
+if(h.indexOf('light')>-1){document.body.classList.remove('dark');document.body.classList.add('light')}
+if(h.indexOf('shot')>-1)document.body.classList.add('shot');
+})();</script>
+</body>
+</html>

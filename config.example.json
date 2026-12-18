@@ -1,0 +1,155 @@
+{
+  "data_dir": "data",
+  "narad_db": "data/narad.db",
+  "phrases_dir": "refer/trade-chat-coach-skills-main",
+  "bridge_dir": "data/bridge",
+  "models": {
+    "base_url": "",
+    "api_key": "",
+    "judge_model": "",
+    "writer_model": "",
+    "timeout": 45,
+    "judge_temperature": 0.2,
+    "writer_temperature": 0.7,
+    "judge_max_tokens": 1600,
+    "writer_max_tokens": 1200,
+    "use_fake": true
+  },
+  "business": {
+    "business_type": "B2B 工业品",
+    "products": [],
+    "sources": [
+      "1688",
+      "阿里国际站"
+    ],
+    "price_policy": "",
+    "bottom_line": "",
+    "levers": "",
+    "batna": "",
+    "payment_terms": "",
+    "icp": "",
+    "persona": "",
+    "price_tiers": {},
+    "moq": "",
+    "lead_time": "",
+    "quote_prerequisites": [
+      "产品型号",
+      "目标数量",
+      "交期要求",
+      "收货地区",
+      "认证要求"
+    ],
+    "quote_prerequisite_threshold": 3,
+    "brand": "",
+    "offer": "",
+    "extra": ""
+  },
+  "send": {
+    "debounce_seconds": 20,
+    "max_touch_24h": 3
+  },
+  "thresholds": {
+    "base_temp": 10.0,
+    "decay_per_day": 1.0,
+    "signal_window_days": 7,
+    "sales_temp": 50.0,
+    "closing_temp": 75.0,
+    "recovery_days": 7,
+    "ghost_3d": 3,
+    "ghost_7d": 7,
+    "quote_silence_days": 3,
+    "max_followups": 3,
+    "breaker_failures": 3
+  },
+  "guard": {
+    "block_keywords": [
+      "退款",
+      "退货",
+      "退钱",
+      "赔偿",
+      "投诉",
+      "起诉",
+      "律师函",
+      "曝光",
+      "差评",
+      "举报",
+      "315",
+      "私人账户",
+      "个人账户",
+      "私下转账",
+      "水单",
+      "回扣",
+      "返点",
+      "订单状态",
+      "物流到哪",
+      "发货了吗"
+    ],
+    "sensitive_keywords": [
+      "底价",
+      "成本价",
+      "最低价",
+      "保证",
+      "百分百",
+      "100%",
+      "承诺",
+      "免费",
+      "赠品",
+      "竞品",
+      "别家",
+      "同行",
+      "官网价",
+      "内部价"
+    ],
+    "competitor_names": [],
+    "max_draft_chars": 600
+  },
+  "notify": {
+    "webhook_url": "",
+    "dry_run": true,
+    "digest_hour": 10
+  },
+  "wecom": {
+    "backend": "auto",
+    "window_class": "WeWorkWindow",
+    "window_title_hint": "企业微信",
+    "verify_mode": "strict",
+    "nav_width_ratio": 0.153,
+    "list_width_ratio": 0.238,
+    "chat_top_margin_px": 56,
+    "chat_bottom_margin_px": 110,
+    "input_bottom_offset_px": 60,
+    "unread_strip_px": 28,
+    "ocr_min_confidence": 0.5,
+    "focus_timeout_seconds": 3.0,
+    "state_file": "wecom_auto.json"
+  },
+  "wechat": {
+    "backend": "wxauto",
+    "watch_sessions": []
+  },
+  "assist": {
+    "enabled": true,
+    "x": 40,
+    "y": 80,
+    "width": 300,
+    "height": 156,
+    "channel": "wecom"
+  },
+  "agent": {
+    "enabled": true,
+    "name": "销冠助理",
+    "role": "资深销售顾问，陪一线卖家推进客户成交与复购",
+    "goals": "判断客户所处阶段与真实顾虑，给出能推动下一步（回复、试用、报价、下单）的具体做法",
+    "style": "口语化、简洁、有礼貌；先回应客户的问题再推进，不堆砌卖点",
+    "rules": "先回答再推进；报价前先确认型号、数量、交期；每次只推动一个下一步；不确定的信息不编造，标注需人工确认",
+    "avoid": "不承诺未经确认的价格、账期、交期；不贬低竞品；不生硬推销、不连续追问",
+    "auto_learn": true,
+    "max_items": 6
+  },
+  "backup": {
+    "enabled": true,
+    "keep_days": 14,
+    "include_narad": true
+  },
+  "prompt_version": "m3m4-v1"
+}

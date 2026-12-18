@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黑虎AI签单王 · 方向C 全页面设计（9 视图全覆盖）</title>
+<style>
+/* ============ 方向C · 全页面设计 ============
+   覆盖 webui.py 全部 9 个视图 + 6 类弹窗
+   设计令牌与组件复用「虎瞳脉冲指挥舱」，hash 路由切换视图 */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ease-spring:cubic-bezier(.34,1.56,.5,1);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+}
+body.dark{
+  --bg:#07070b;
+  --ink:#f4f5f9;--ink-2:#a8acbe;--ink-3:#6c7086;
+  --red:#ff2d55;--red-soft:rgba(255,45,85,.15);
+  --amber:#ffb340;--green:#30e085;
+  --glass:rgba(255,255,255,.045);--glass-2:rgba(255,255,255,.08);
+  --stroke:rgba(255,255,255,.10);--stroke-hi:rgba(255,255,255,.2);
+  --card-in:rgba(0,0,0,.24);
+  --shadow:0 20px 50px -20px rgba(0,0,0,.7);
+  --glow-red:0 0 22px rgba(255,45,85,.45);
+}
+body.light{
+  --bg:#f0f1f7;
+  --ink:#1a1c25;--ink-2:#565a6c;--ink-3:#989caa;
+  --red:#e0193c;--red-soft:rgba(224,25,60,.10);
+  --amber:#c77800;--green:#0b9d5c;
+  --glass:rgba(255,255,255,.55);--glass-2:rgba(255,255,255,.78);
+  --stroke:rgba(255,255,255,.9);--stroke-hi:rgba(26,28,37,.1);
+  --card-in:rgba(255,255,255,.6);
+  --shadow:0 20px 46px -20px rgba(40,20,60,.18);
+  --glow-red:0 6px 18px -6px rgba(224,25,60,.5);
+}
+html,body{height:100%}
+body{font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);overflow:hidden;font-size:14px;line-height:1.55;
+  transition:background .6s var(--ease-out),color .6s var(--ease-out);
+  -webkit-font-smoothing:antialiased}
+
+/* ── 极光底 + 扫描线 ── */
+.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.aurora{position:absolute;inset:-30%;background:
+  conic-gradient(from 210deg at 30% 35%,rgba(255,45,85,.20),transparent 25%),
+  conic-gradient(from 40deg at 75% 70%,rgba(255,140,60,.13),transparent 30%),
+  conic-gradient(from 300deg at 60% 20%,rgba(120,80,255,.12),transparent 28%);
+  filter:blur(70px);animation:aur 18s linear infinite}
+@keyframes aur{0%{transform:rotate(0deg) scale(1)}100%{transform:rotate(360deg) scale(1.08)}}
+body.light .aurora{opacity:.5}
+.scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.012) 3px 4px)}
+body.light .scan{background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(26,28,37,.02) 3px 4px)}
+.rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.rings i{position:absolute;border:1px solid rgba(255,255,255,.035);border-radius:50%}
+body.light .rings i{border-color:rgba(26,28,37,.04)}
+.rings i:nth-child(1){width:420px;height:420px;animation:breath 6s var(--ease-out) infinite}
+.rings i:nth-child(2){width:640px;height:640px;animation:breath 6s var(--ease-out) infinite .8s}
+.rings i:nth-child(3){width:880px;height:880px;animation:breath 6s var(--ease-out) infinite 1.6s}
+@keyframes breath{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.04);opacity:1}}
+
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);
+  border:1px solid var(--stroke);border-radius:20px;box-shadow:var(--shadow);position:relative;transition:background .6s var(--ease-out),border-color .6s var(--ease-out)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent 16%);opacity:.5}
+
+.app{position:relative;z-index:1;display:grid;grid-template-columns:var(--railw) 1fr;grid-template-rows:minmax(0,1fr);gap:14px;height:100vh;padding:14px}
+
+/* ── 侧边栏：76px 图标态 ↔ 206px 展开态 ── */
+body{--railw:76px}
+body.nav-open{--railw:206px}
+.rail-nav{display:flex;flex-direction:column;align-items:center;padding:16px 12px;gap:8px;overflow:hidden}
+body.nav-open .rail-nav{align-items:stretch}
+.rn-logo{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;position:relative;margin-bottom:6px;flex:none}
+body.nav-open .rn-logo{justify-content:flex-start}
+.lg-disc{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 32%,#ffffff,#ffe9ec 50%,#f3b3c0 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.4),0 6px 20px -6px rgba(255,45,85,.55);
+  animation:discGlow 3.4s ease-in-out infinite}
+@keyframes discGlow{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.4),0 6px 20px -6px rgba(255,45,85,.45),0 0 10px rgba(255,45,85,.2)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.5),0 6px 26px -4px rgba(255,45,85,.8),0 0 24px rgba(255,45,85,.45)}}
+body.light .lg-disc{animation:none;box-shadow:0 8px 18px -8px rgba(224,25,60,.4),0 0 0 1px rgba(255,255,255,.85)}
+.lg-disc img{width:44px;height:44px;display:block}
+.rn-logo .lg-t{display:none;line-height:1.2;min-width:0}
+body.nav-open .rn-logo .lg-t{display:block;animation:lblIn .4s var(--ease-out) .12s both}
+.lg-t b{display:block;font-size:12.5px;font-weight:760}
+.lg-t small{display:block;font-size:9px;color:var(--ink-3);letter-spacing:.08em}
+.rn-fold{height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:9px;width:46px;flex:none;color:var(--ink-3);cursor:pointer;border:1px dashed var(--stroke-hi);transition:all .3s var(--ease-spring);margin-bottom:4px}
+body.nav-open .rn-fold{width:100%;padding:0 14px;justify-content:flex-start}
+.rn-fold svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .45s var(--ease-spring)}
+body.nav-open .rn-fold svg{transform:rotate(180deg)}
+body.nav-open .rn-fold .lb-c{display:none}
+.rn-fold:hover{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+.rn-item{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0;width:46px;flex:none;color:var(--ink-3);cursor:pointer;position:relative;transition:all .35s var(--ease-spring)}
+body.nav-open .rn-item{width:100%;padding:0 14px}
+.rn-item svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rn-label{font-size:12.5px;font-weight:620;white-space:nowrap;display:none}
+body.nav-open .rn-label{display:inline;animation:lblIn .4s var(--ease-out) .12s both}
+@keyframes lblIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.rn-item:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-3px)}
+body.nav-open .rn-item:hover{transform:translateX(3px)}
+.rn-item.active{color:#fff;background:linear-gradient(135deg,var(--red),#8f0e2e);box-shadow:var(--glow-red);transform:translateY(0) scale(1.02)}
+.rn-item .pip{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 2s infinite}
+body.nav-open .rn-item .pip{top:12px;right:13px}
+.rn-item.active .pip{background:#fff;box-shadow:0 0 8px #fff}
+.rn-item .cnt{font-size:9.5px;font-weight:700;color:var(--amber);position:absolute;top:6px;right:8px;display:none}
+body.nav-open .rn-item .cnt{display:block}
+.rn-sp{flex:1}
+.rn-theme{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0;width:46px;flex:none;color:var(--ink-2);cursor:pointer;border:1px solid var(--stroke);transition:all .3s;overflow:hidden}
+body.nav-open .rn-theme{width:100%;padding:0 14px;justify-content:flex-start}
+.rn-theme:hover{color:var(--ink);border-color:var(--stroke-hi)}
+.rn-theme svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+body.dark .rn-theme .sun{display:block}body.dark .rn-theme .moon{display:none}
+body.light .rn-theme .sun{display:none}body.light .rn-theme .moon{display:block}
+
+/* ── 视图容器：hash 路由，一次只显示一个视图 ── */
+.view{display:none;flex-direction:column;gap:12px;min-height:0;flex:1;min-width:0}
+.view.active{display:flex}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.topbar{display:flex;align-items:center;gap:12px;padding:9px 16px;flex:none}
+.page-t{font-size:16px;font-weight:760;letter-spacing:.01em}
+.page-t small{display:block;font-size:11px;color:var(--ink-3);font-weight:500;margin-top:1px}
+.pill{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);background:var(--glass-2);border:1px solid var(--stroke);padding:6px 13px;border-radius:999px;font-weight:560}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2.2s infinite}
+.dot.r{background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.85)}}
+.topbar .sp{flex:1}
+.clockbox{text-align:right;font-variant-numeric:tabular-nums}
+.clockbox .t{font-size:17px;font-weight:740;letter-spacing:-.01em}
+.clockbox .d{font-size:10.5px;color:var(--ink-3)}
+
+/* ── 通用卡片 ── */
+.cols{display:grid;grid-template-columns:1.45fr 1fr;grid-template-rows:minmax(0,1fr);gap:14px;flex:1;min-height:0}
+.two{display:grid;grid-template-columns:300px 1fr;grid-template-rows:minmax(0,1fr);gap:14px;flex:1;min-height:0}
+.two.eq{grid-template-columns:1fr 1fr}
+.two.lg{grid-template-columns:380px 1fr}
+.rail{display:flex;flex-direction:column;gap:11px;min-height:0;min-width:0;overflow-y:auto;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.card{display:flex;flex-direction:column;min-height:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 17px 9px;flex:none}
+.card-h h3{font-size:14px;font-weight:720}
+.card-h .sub{font-size:11px;color:var(--ink-3)}
+.card-h .more{margin-left:auto;font-size:11.5px;color:var(--ink-3);cursor:pointer}
+.card-h .more:hover{color:var(--red)}
+.card-b{padding:2px 13px 13px;overflow-y:auto;flex:1;scrollbar-width:thin}
+.card-b::-webkit-scrollbar{width:5px}
+.card-b::-webkit-scrollbar-thumb{background:rgba(255,45,85,.25);border-radius:99px}
+
+/* ── 徽标 / 头像 ── */
+.badge{font-size:10px;padding:2.5px 9px;border-radius:999px;font-weight:700;letter-spacing:.03em}
+.badge.pass{background:rgba(48,224,133,.14);color:var(--green);border:1px solid rgba(48,224,133,.35)}
+.badge.low{background:rgba(255,179,64,.14);color:var(--amber);border:1px solid rgba(255,179,64,.35)}
+.badge.block{background:rgba(255,45,85,.15);color:var(--red);border:1px solid rgba(255,45,85,.4)}
+.badge.ch{background:var(--glass-2);color:var(--ink-2);border:1px solid var(--stroke)}
+.badge.hot{background:rgba(255,45,85,.15);color:var(--red);border:1px solid rgba(255,45,85,.4)}
+.badge.warm{background:rgba(255,179,64,.14);color:var(--amber);border:1px solid rgba(255,179,64,.35)}
+.badge.cold{background:var(--glass-2);color:var(--ink-3);border:1px solid var(--stroke)}
+.badge.won{background:rgba(48,224,133,.14);color:var(--green);border:1px solid rgba(48,224,133,.35)}
+.badge.lost{background:var(--glass-2);color:var(--ink-3);border:1px solid var(--stroke)}
+.ava-s{width:31px;height:31px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:740;font-size:12px;color:#fff;position:relative}
+.ava-s.a1{background:linear-gradient(135deg,#ff2d55,#8f0e2e)}
+.ava-s.a2{background:linear-gradient(135deg,#7c5cff,#3a2a8a)}
+.ava-s.a3{background:linear-gradient(135deg,#ffb340,#9a5a08)}
+.ava-s.a4{background:linear-gradient(135deg,#30e085,#0b6b40)}
+.ava-s.a5{background:linear-gradient(135deg,#4cc9ff,#1a5a8a)}
+
+/* ── 按钮 ── */
+.btn{border:1px solid var(--stroke);background:transparent;color:var(--ink-2);font-size:11.8px;padding:6.5px 14px;border-radius:999px;cursor:pointer;font-weight:600;transition:all .25s var(--ease-spring);font-family:inherit;white-space:nowrap}
+.btn:hover{color:var(--ink);background:var(--glass-2);transform:translateY(-2px);border-color:var(--stroke-hi)}
+.btn.primary{background:linear-gradient(135deg,var(--red),#8f0e2e);border-color:transparent;color:#fff;box-shadow:var(--glow-red)}
+.btn.primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 0 30px rgba(255,45,85,.6)}
+.btn.danger:hover{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+.btn.sm{font-size:10.8px;padding:4.5px 11px}
+.btn-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+
+/* ── 表单控件 ── */
+.lbl{display:block;font-size:11.5px;color:var(--ink-2);font-weight:600;margin:0 0 5px}
+.inp,.sel,.ta{width:100%;font-family:inherit;font-size:12.5px;color:var(--ink);background:var(--card-in);border:1px solid var(--stroke);border-radius:11px;padding:8px 12px;outline:none;transition:border-color .25s,box-shadow .25s}
+.inp:focus,.sel:focus,.ta:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+.inp::placeholder,.ta::placeholder{color:var(--ink-3)}
+.sel{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
+.ta{resize:vertical;line-height:1.65;min-height:88px}
+.fld{margin-bottom:12px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);cursor:pointer}
+.chk i{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--stroke-hi);flex:none;display:grid;place-items:center;transition:all .25s}
+.chk i::after{content:"";width:8px;height:8px;border-radius:2px;background:var(--red);transform:scale(0);transition:transform .25s var(--ease-spring)}
+.chk.on i{border-color:var(--red);background:var(--red-soft)}
+.chk.on i::after{transform:scale(1)}
+.sw{width:34px;height:19px;border-radius:99px;background:var(--card-in);border:1px solid var(--stroke-hi);position:relative;flex:none;cursor:pointer;transition:all .3s var(--ease-spring)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--ink-3);transition:all .3s var(--ease-spring)}
+.sw.on{background:linear-gradient(135deg,var(--red),#8f0e2e);border-color:transparent;box-shadow:var(--glow-red)}
+.sw.on::after{left:17px;background:#fff}
+.hint{font-size:10.8px;color:var(--ink-3);margin-top:5px;line-height:1.6}
+
+/* ── 待确认卡片（作战室）── */
+.pcard{border-radius:15px;background:var(--card-in);border:1px solid var(--stroke);padding:13px 15px;margin-bottom:11px;position:relative;overflow:hidden;transition:all .35s var(--ease-spring)}
+.pcard:hover{transform:translateX(5px);border-color:var(--stroke-hi);box-shadow:0 14px 34px -14px rgba(0,0,0,.5)}
+.pcard .energy{position:absolute;top:0;left:0;right:0;height:2.5px}
+.pcard.pass .energy{background:linear-gradient(90deg,var(--green),transparent);box-shadow:0 0 12px var(--green)}
+.pcard.low .energy{background:linear-gradient(90deg,var(--amber),transparent);box-shadow:0 0 12px var(--amber)}
+.pcard.block .energy{background:linear-gradient(90deg,var(--red),transparent);box-shadow:0 0 12px var(--red)}
+.p-top{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.p-name{font-weight:660;font-size:13px}
+.p-meta{font-size:10.5px;color:var(--ink-3)}
+.p-time{margin-left:auto;font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.orbit{display:flex;align-items:center;gap:0;margin:4px 0 9px}
+.o-node{width:9px;height:9px;border-radius:50%;border:2px solid var(--stroke-hi);flex:none;position:relative}
+.o-node.done{background:var(--red);border-color:var(--red);box-shadow:0 0 8px rgba(255,45,85,.6)}
+.o-node.cur{border-color:var(--red);background:var(--red-soft)}
+.o-node.cur::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--red);animation:ripple 1.8s var(--ease-out) infinite}
+@keyframes ripple{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.7);opacity:0}}
+.o-link{flex:1;height:2px;background:var(--stroke);position:relative;overflow:hidden}
+.o-link.done::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--red),#ff8098)}
+.o-link.dash::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--stroke-hi) 0 5px,transparent 5px 10px)}
+.o-lbl{font-size:10px;color:var(--ink-3);margin-left:8px;flex:none}
+.p-text{font-size:12.8px;line-height:1.68;color:var(--ink);background:var(--glass-2);border:1px solid var(--stroke);border-radius:11px;padding:10px 13px}
+.p-text .hl{background:linear-gradient(transparent 60%,var(--red-soft) 60%);font-weight:660;color:var(--red)}
+.p-why{font-size:10.8px;color:var(--ink-3);margin-top:7px;display:flex;gap:6px;align-items:center}
+.p-why svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+.p-act{display:flex;gap:7px;margin-top:10px}
+/* ── HUD KPI ── */
+.kpis{display:grid;grid-template-columns:repeat(8,1fr);gap:11px;flex:none}
+.kpi{padding:10px 13px;overflow:hidden;transition:transform .35s var(--ease-spring)}
+.kpi:hover{transform:translateY(-5px) scale(1.015)}
+.kpi .flow{position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,45,85,.55) 50%,transparent 70%);
+  background-size:250% 100%;background-position:120% 0;opacity:0;transition:opacity .3s;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.kpi:hover .flow{opacity:1;animation:flow 1.8s linear infinite}
+@keyframes flow{0%{background-position:120% 0}100%{background-position:-60% 0}}
+.kpi .kl{font-size:10.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.kpi .kv{font-size:22px;font-weight:800;letter-spacing:-.03em;margin-top:3px;font-variant-numeric:tabular-nums;line-height:1.05}
+.kpi .kv em{font-style:normal;font-size:12.5px;color:var(--ink-3);font-weight:520;letter-spacing:0}
+.kpi .kd{font-size:10px;color:var(--ink-3);margin-top:2px}
+.k-red .kv{color:var(--red);text-shadow:0 0 26px rgba(255,45,85,.4)}
+.k-amber .kv{color:var(--amber)}
+.k-green .kv{color:var(--green)}
+.kpi .orb{position:absolute;width:110px;height:110px;border-radius:50%;right:-36px;top:-42px;filter:blur(30px);background:radial-gradient(circle,rgba(255,45,85,.4),transparent 70%);opacity:.5;animation:breath 5s ease-in-out infinite}
+
+/* ── 温度雷达（11 维条）── */
+.temp-card{padding:11px 13px;flex:none}
+.temp-wrap{display:flex;align-items:center;gap:15px}
+.radar{width:62px;height:62px;flex:none;position:relative}
+.radar svg{width:100%;height:100%;transform:rotate(-90deg)}
+.radar .track{stroke:var(--stroke);fill:none;stroke-width:6}
+.radar .val{stroke:#ff2d55;fill:none;stroke-width:6;stroke-linecap:round;stroke-dasharray:214;stroke-dashoffset:64;filter:drop-shadow(0 0 6px rgba(255,45,85,.7));transition:stroke-dashoffset 1.4s var(--ease-out)}
+.radar .blip{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--red);top:10px;right:13px;box-shadow:0 0 10px var(--red);animation:blip 2s infinite}
+@keyframes blip{0%,100%{opacity:1}50%{opacity:.3}}
+.temp-num{font-size:27px;font-weight:800;color:var(--red);letter-spacing:-.02em}
+.temp-lv{font-size:11.5px;color:var(--ink-2)}
+.temp-lv small{display:block;color:var(--ink-3);font-size:10.5px;margin-top:2px}
+.d11{display:grid;grid-template-columns:repeat(11,1fr);gap:3.5px;margin-top:9px}
+.d11 i{height:26px;border-radius:4px;background:var(--glass-2);position:relative;overflow:hidden;cursor:pointer;transition:transform .25s var(--ease-spring)}
+.d11 i:hover{transform:scaleY(1.3)}
+.d11 i b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--red),#8f0e2e);display:block;animation:grow 1.2s var(--ease-out) both;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.d11-cap{font-size:10px;color:var(--ink-3);margin-top:4px;display:flex;justify-content:space-between}
+
+/* ── 会话气泡 ── */
+.chat{display:flex;flex-direction:column;gap:9px;padding:4px 2px}
+.msg{max-width:84%;padding:8.5px 13px;border-radius:15px;font-size:12.8px;line-height:1.6;animation:msgIn .55s var(--ease-spring) both}
+.msg.them{align-self:flex-start;background:var(--glass-2);border:1px solid var(--stroke);border-bottom-left-radius:5px}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--red),#8f0e2e);color:#fff;border-bottom-right-radius:5px;box-shadow:var(--glow-red)}
+.msg.me.them{background:var(--glass-2);color:var(--ink);border-bottom-left-radius:5px;border-bottom-right-radius:15px;box-shadow:none}
+@keyframes msgIn{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+.msg .mt{display:block;font-size:9.5px;margin-top:3px;opacity:.75}
+.typing{display:flex;gap:4px;align-self:flex-start;padding:9px 14px;background:var(--glass-2);border-radius:15px;border:1px solid var(--stroke)}
+.typing i{width:5.5px;height:5.5px;border-radius:50%;background:var(--ink-2);animation:tp 1.3s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+.daybar{align-self:center;font-size:10px;color:var(--ink-3);background:var(--glass-2);border:1px solid var(--stroke);border-radius:999px;padding:3px 12px}
+.sysline{align-self:center;font-size:10.5px;color:var(--ink-3)}
+.taskline{align-self:center;display:flex;align-items:center;gap:8px;font-size:10.8px;color:var(--amber);background:rgba(255,179,64,.10);border:1px solid rgba(255,179,64,.3);border-radius:999px;padding:5px 13px;font-weight:600}
+
+/* ── 待办 ── */
+.todo{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:12px;cursor:pointer;transition:all .25s}
+.todo:hover{background:var(--glass-2);transform:translateX(3px)}
+.todo .cb{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--stroke-hi);flex:none;transition:all .25s}
+.todo:hover .cb{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+.todo .tt{font-size:12px}
+.todo .tt small{display:block;color:var(--ink-3);font-size:10px}
+.todo .when{margin-left:auto;font-size:10px;color:var(--amber);font-weight:660}
+.todo.overdue .when{color:var(--red)}
+
+/* ── 客户雷达（对话记录）：左列表 ── */
+.clist{display:flex;flex-direction:column;min-height:0}
+.clist .srch{padding:10px 12px 4px;flex:none}
+.citem{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:all .25s;border:1px solid transparent;margin-bottom:2px}
+.citem:hover{background:var(--glass-2)}
+.citem.on{background:var(--card-in);border-color:var(--stroke-hi);box-shadow:inset 3px 0 0 var(--red)}
+.citem .cn{font-size:12.5px;font-weight:640;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.citem .cl{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.citem .last{margin-left:auto;text-align:right;flex:none}
+.citem .last .lt{font-size:9.5px;color:var(--ink-3)}
+.citem .unread{min-width:17px;height:17px;border-radius:99px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 8px rgba(255,45,85,.6)}
+
+/* ── 聊天面板 ── */
+.chead{display:flex;align-items:center;gap:10px;padding:13px 17px;border-bottom:1px solid var(--stroke);flex:none;flex-wrap:wrap}
+.chead .nm{font-size:14px;font-weight:720}
+.chead .mth{font-size:10.5px;color:var(--ink-3)}
+.chatbody{flex:1;overflow-y:auto;padding:14px 17px;display:flex;flex-direction:column;gap:9px;scrollbar-width:thin}
+.chatbody::-webkit-scrollbar{width:5px}
+.chatbody::-webkit-scrollbar-thumb{background:rgba(255,45,85,.25);border-radius:99px}
+.composer{border-top:1px solid var(--stroke);padding:11px 14px;flex:none}
+.composer .ta{min-height:60px}
+.aichip{font-size:10.5px;color:var(--ink-2);background:var(--red-soft);border:1px solid var(--stroke);border-radius:999px;padding:3px 11px;display:inline-flex;gap:6px;align-items:center}
+
+/* ── 客户档案（分析）── */
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:9px;margin:10px 0 2px}
+.mg{background:var(--card-in);border:1px solid var(--stroke);border-radius:12px;padding:9px 11px;text-align:center}
+.mg b{display:block;font-size:17px;font-weight:780;font-variant-numeric:tabular-nums}
+.mg span{font-size:9.8px;color:var(--ink-3)}
+.mg.hot b{color:var(--red)}
+.a-sum{font-size:12.6px;line-height:1.7;background:var(--red-soft);border:1px solid var(--stroke);border-radius:12px;padding:10px 13px;margin:8px 0 2px}
+.a-sum b{color:var(--red)}
+.a-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 2px}
+.a-kv .kv2{background:var(--card-in);border:1px solid var(--stroke);border-radius:10px;padding:7px 10px;font-size:11px;color:var(--ink-2)}
+.a-kv .kv2 b{display:block;color:var(--ink);font-size:12px;font-weight:660;margin-top:2px}
+.sec-t{font-size:12px;font-weight:700;color:var(--ink-2);margin:13px 0 8px;display:flex;align-items:center;gap:8px}
+.sec-t::after{content:"";flex:1;height:1px;background:var(--stroke)}
+.dim{background:var(--card-in);border:1px solid var(--stroke);border-radius:12px;padding:9px 12px;margin-bottom:8px}
+.dim .dh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:660}
+.dim .dh .conf{margin-left:auto;font-size:9.5px;padding:2px 8px;border-radius:999px;font-weight:700}
+.conf.hi{background:rgba(48,224,133,.14);color:var(--green);border:1px solid rgba(48,224,133,.3)}
+.conf.mid{background:rgba(255,179,64,.14);color:var(--amber);border:1px solid rgba(255,179,64,.3)}
+.conf.lo{background:var(--glass-2);color:var(--ink-3);border:1px solid var(--stroke)}
+.dim .db{font-size:11.3px;color:var(--ink-2);margin-top:5px;line-height:1.6}
+.dim .db b{color:var(--ink)}
+.note{display:flex;align-items:flex-start;gap:8px;background:var(--card-in);border:1px solid var(--stroke);border-radius:10px;padding:8px 11px;margin-bottom:7px;font-size:11.5px;color:var(--ink-2)}
+.note .del{margin-left:auto;color:var(--ink-3);cursor:pointer;flex:none;font-size:11px}
+.note .del:hover{color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:10.3px;color:var(--red);background:var(--red-soft);border:1px solid rgba(255,45,85,.3);border-radius:999px;padding:2.5px 10px;font-weight:600}
+
+/* ── 知识库 / 异议库 / 存量导入 ── */
+.k-item{background:var(--card-in);border:1px solid var(--stroke);border-radius:14px;padding:12px 14px;margin-bottom:10px;transition:all .3s var(--ease-spring)}
+.k-item:hover{border-color:var(--stroke-hi);transform:translateY(-2px)}
+.k-item .kh{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.k-item .kt{font-size:13px;font-weight:680}
+.k-item .kb{font-size:12.3px;color:var(--ink-2);line-height:1.65}
+.k-item .ks{font-size:10.3px;color:var(--ink-3);margin-top:7px;display:flex;gap:12px;align-items:center}
+.o-row{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:13px;background:var(--card-in);border:1px solid var(--stroke);margin-bottom:9px;transition:all .25s}
+.o-row:hover{border-color:var(--stroke-hi);transform:translateX(4px)}
+.o-row .on{font-size:12.8px;font-weight:660;flex:none}
+.o-row .sn{font-size:11px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.o-row .stat{margin-left:auto;display:flex;gap:7px;align-items:center;flex:none}
+.o-row .rate{font-size:11px;color:var(--green);font-weight:700;font-variant-numeric:tabular-nums}
+.o-row .n{font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+
+/* ── 销售陪练 ── */
+.rp-turn{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
+.rp-turn .who{font-size:10.5px;color:var(--ink-3);display:flex;gap:8px;align-items:center}
+.rp-turn .who b{color:var(--ink-2)}
+.rp-turn .say{font-size:12.5px;line-height:1.65;background:var(--card-in);border:1px solid var(--stroke);border-radius:12px;padding:9px 13px}
+.rp-turn.me .say{background:var(--red-soft);border-color:rgba(255,45,85,.25)}
+.score-blk{background:var(--card-in);border:1px solid var(--stroke);border-radius:14px;padding:12px 14px;display:flex;gap:14px;align-items:center}
+.score-blk .sc{font-size:30px;font-weight:800;color:var(--green);letter-spacing:-.02em;flex:none;font-variant-numeric:tabular-nums}
+.score-blk .sc em{font-style:normal;font-size:11px;color:var(--ink-3);display:block;font-weight:520}
+.score-blk .fb{font-size:11.5px;color:var(--ink-2);line-height:1.6}
+
+/* ── 智能体 ── */
+.p-item{background:var(--card-in);border:1px solid var(--stroke);border-radius:13px;padding:11px 13px;margin-bottom:9px;transition:all .25s}
+.p-item:hover{border-color:var(--stroke-hi)}
+.p-item .ph{display:flex;align-items:center;gap:9px;margin-bottom:5px}
+.p-item .pt{font-size:12.5px;font-weight:680}
+.p-item .pb{font-size:11.6px;color:var(--ink-2);line-height:1.6}
+.p-item .ps{font-size:10.3px;color:var(--ink-3);margin-top:6px;display:flex;gap:12px;align-items:center}
+.p-item.off{opacity:.5}
+
+/* ── 设置：折叠组 ── */
+details.set{background:var(--card-in);border:1px solid var(--stroke);border-radius:14px;margin-bottom:11px;overflow:hidden}
+details.set summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 15px;font-size:13px;font-weight:700}
+details.set summary::-webkit-details-marker{display:none}
+details.set summary .ic{width:24px;height:24px;border-radius:8px;background:var(--red-soft);display:grid;place-items:center;flex:none}
+details.set summary .ic svg{width:13px;height:13px;stroke:var(--red);fill:none;stroke-width:2;stroke-linecap:round}
+details.set summary .car{margin-left:auto;transition:transform .3s var(--ease-out);color:var(--ink-3);font-size:10px}
+details.set[open] summary .car{transform:rotate(90deg)}
+details.set .setb{padding:2px 15px 14px;border-top:1px solid var(--stroke)}
+
+/* ── 弹窗 ── */
+.mask{position:fixed;inset:0;z-index:50;background:rgba(4,4,8,.55);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+.mask.show{display:flex}
+.modal{width:640px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;animation:pop .45s var(--ease-spring) both}
+@keyframes pop{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
+.m-h{display:flex;align-items:center;gap:10px;padding:15px 18px 10px;flex:none}
+.m-h h3{font-size:15px;font-weight:740}
+.m-h .x{margin-left:auto;color:var(--ink-3);cursor:pointer;font-size:15px;padding:4px 8px;border-radius:8px}
+.m-h .x:hover{color:var(--red);background:var(--red-soft)}
+.m-b{padding:4px 18px 12px;overflow-y:auto;flex:1;scrollbar-width:thin}
+.m-f{display:flex;gap:9px;justify-content:flex-end;padding:11px 18px 15px;border-top:1px solid var(--stroke);flex:none}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.vcard{background:var(--card-in);border:1px solid var(--stroke);border-radius:12px;padding:10px 12px;font-size:11.6px;line-height:1.6;color:var(--ink-2);cursor:pointer;position:relative;transition:all .3s var(--ease-spring)}
+.vcard:hover{border-color:var(--red);transform:translateY(-3px)}
+.vcard.on{border-color:var(--red);background:var(--red-soft);box-shadow:var(--glow-red)}
+.vcard .vt{font-size:10px;font-weight:700;color:var(--red);letter-spacing:.06em;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.vcard .vt .pick{margin-left:auto;width:13px;height:13px;border-radius:50%;border:1.5px solid var(--stroke-hi)}
+.vcard.on .vt .pick{background:var(--red);border-color:var(--red);box-shadow:0 0 6px var(--red)}
+.sug{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sug .sg{font-size:10.6px;background:var(--card-in);border:1px solid var(--stroke);border-radius:10px;padding:6px 11px;color:var(--ink-2)}
+.sug .sg b{color:var(--amber);font-weight:700}
+.sug .sg.rk b{color:var(--red)}
+
+/* ── 漏斗 / 柱图 ── */
+.funnel{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.fu{display:flex;align-items:center;gap:9px;font-size:10.5px;color:var(--ink-2)}
+.fu .fb2{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--red),#8f0e2e);position:relative;overflow:hidden;flex:none;box-shadow:0 0 10px rgba(255,45,85,.35)}
+.fu .fn{font-variant-numeric:tabular-nums;color:var(--ink-3);flex:none}
+
+/* ── 空态 / Toast ── */
+.empty{text-align:center;padding:26px 10px;color:var(--ink-3);font-size:11.5px}
+.empty svg{width:30px;height:30px;stroke:var(--stroke-hi);fill:none;stroke-width:1.5;margin-bottom:8px}
+
+/* ── 截图模式 ── */
+body.shot .rn-label,body.shot .lg-t,body.shot .msg,body.shot .d11 i b{animation:none!important;opacity:1;transform:none}
+body.shot .modal{animation:none!important}
+</style>
+</head>
+<body class="dark">
+<div class="ambient">
+  <div class="aurora"></div>
+  <div class="rings"><i></i><i></i><i></i></div>
+  <div class="scan"></div>
+</div>
+
+<div class="app">
+  <!-- 侧边栏：9 个视图与 webui.py 一一对应 -->
+  <aside class="glass rail-nav">
+    <div class="rn-logo">
+      <span class="lg-disc"><img src="logo.png" alt="黑虎"></span>
+      <span class="lg-t"><b>黑虎AI签单王</b><small>SALES OS · V2.4</small></span>
+    </div>
+    <div class="rn-fold" onclick="toggleNav()" title="展开 / 收起侧边栏">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span class="rn-label lb-c">展开菜单</span><span class="rn-label lb-o">收起菜单</span>
+    </div>
+    <div class="rn-item active" data-v="overview"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span class="rn-label">作战室</span><span class="pip"></span><span class="cnt">3</span></div>
+    <div class="rn-item" data-v="sessions"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 1 1-4-6.9"/><path d="M8 12h8M8 9h5"/></svg><span class="rn-label">客户雷达</span></div>
+    <div class="rn-item" data-v="analysis"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg><span class="rn-label">客户档案</span></div>
+    <div class="rn-item" data-v="imports"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/></svg><span class="rn-label">存量导入</span></div>
+    <div class="rn-item" data-v="knowledge"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/></svg><span class="rn-label">知识库</span><span class="pip"></span><span class="cnt">2</span></div>
+    <div class="rn-item" data-v="objections"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="rn-label">异议库</span></div>
+    <div class="rn-item" data-v="roleplay"><svg viewBox="0 0 24 24"><path d="M15 10l4.5-2.5v9L15 14M4 8h11v8H4z"/><circle cx="19" cy="16" r="2.5"/></svg><span class="rn-label">销售陪练</span></div>
+    <div class="rn-item" data-v="agent"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="12" rx="3"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/><path d="M12 7V4"/></svg><span class="rn-label">智能体</span></div>
+    <div class="rn-item" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="rn-label">设置</span></div>
+    <div class="rn-sp"></div>
+    <div class="rn-theme" onclick="document.body.classList.toggle('dark');document.body.classList.toggle('light')">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5m0 14v2.5M2.5 12H5m14 0h2.5M4.8 4.8l1.8 1.8m10.8 10.8l1.8 1.8m0-14.4l-1.8 1.8M6.6 17.4l-1.8 1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
+      <span class="rn-label">亮 / 暗主题</span>
+    </div>
+  </aside>
+
+  <main class="main">
+
+  <!-- ═══ 视图 1 · 作战室（overview）═══ -->
+  <section class="view active" id="v-overview">
+    <div class="glass topbar">
+      <div class="page-t">作战室<small>待人工确认 · 双渠道值守 08:00 – 23:00</small></div>
+      <div class="pill"><span class="dot"></span>渠道在线 · 企微</div>
+      <div class="pill"><span class="dot"></span>渠道在线 · 个微</div>
+      <div class="pill" style="color:var(--amber)"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>演示模式</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41:07</div><div class="d">值守 08:00 – 23:00</div></div>
+    </div>
+
+    <div class="kpis">
+      <div class="glass kpi k-red"><div class="flow"></div><div class="orb"></div>
+        <div class="kl">待人工确认</div><div class="kv">3<em> 条</em></div><div class="kd">1 条低风险需复核</div></div>
+      <div class="glass kpi k-green"><div class="flow"></div>
+        <div class="kl">今日待办</div><div class="kv">3<em> 项</em></div><div class="kd">回访 2 · 补录 1</div></div>
+      <div class="glass kpi"><div class="flow"></div>
+        <div class="kl">逾期未完成</div><div class="kv">1<em> 项</em></div><div class="kd">补录成交信息 · 昨天</div></div>
+      <div class="glass kpi"><div class="flow"></div>
+        <div class="kl">客户总数</div><div class="kv">127<em> 人</em></div><div class="kd">高温待跟 9 人</div></div>
+      <div class="glass kpi"><div class="flow"></div>
+        <div class="kl">今日 Token</div><div class="kv">18.6<em> k</em></div><div class="kd">预算 50k · 用量 37%</div></div>
+      <div class="glass kpi k-amber"><div class="flow"></div>
+        <div class="kl">近 30 天成交额</div><div class="kv">¥4.7<em> 万</em></div><div class="kd">2 单成交</div></div>
+      <div class="glass kpi k-green"><div class="flow"></div>
+        <div class="kl">近 30 天赢单率</div><div class="kv">40<em> %</em></div><div class="kd">赢单 2 / 流失 3</div></div>
+      <div class="glass kpi"><div class="flow"></div>
+        <div class="kl">AI 采纳率</div><div class="kv">86<em> %</em></div><div class="kd">建议被采用 25/29</div></div>
+    </div>
+
+    <div class="cols">
+      <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+        <div class="glass card" style="flex:1">
+          <div class="card-h"><h3>待人工确认</h3><span class="sub">Guard 三态门控 · 人工确认发送</span><span class="more" onclick="showM('m1')">全部</span></div>
+          <div class="p-why" style="margin:0 17px 10px;font-size:11px;color:var(--ink-2);background:var(--red-soft);border:1px solid var(--stroke);border-radius:11px;padding:8px 12px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>点「复制话术」→ 到微信 / 企业微信窗口粘贴发送 → 回来点「已发送」记录出站 · 本程序不会替你发消息</div>
+          <div class="card-b">
+            <div class="pcard pass"><div class="energy"></div>
+              <div class="p-top">
+                <div class="ava-s a1">李</div>
+                <div><div class="p-name">李梅 · 启航教育</div><div class="p-meta">企微 external_user_88 · 高温度 78°</div></div>
+                <span class="badge pass">PASS</span><span class="p-time">2 分钟前</span>
+              </div>
+              <div class="orbit">
+                <span class="o-node done"></span><span class="o-link done"></span>
+                <span class="o-node done"></span><span class="o-link done"></span>
+                <span class="o-node cur"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span>
+                <span class="o-lbl">意向确认 62%</span>
+              </div>
+              <div class="p-text">李姐，您担心的<span class="hl">师资稳定性</span>我们是这样解决的——每位主讲老师都签了 3 年服务期，而且课后有专属助教跟到孩子做完作业为止。您看周三下午还是晚上方便，我带孩子做个免费测评？</div>
+              <div class="p-why"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>命中异议「师资稳定性」· BM25 匹配 0.91 · 防抖合并 2 条消息</div>
+              <div class="p-act"><button class="btn primary" onclick="showM('m1')">复制话术</button><button class="btn" onclick="showM('m1')">查看候选</button><button class="btn">已发送</button></div>
+            </div>
+
+            <div class="pcard low"><div class="energy"></div>
+              <div class="p-top">
+                <div class="ava-s a2">王</div>
+                <div><div class="p-name">王强 · 鸿泰贸易</div><div class="p-meta">个微 wxid_hongtai · 中温度 45°</div></div>
+                <span class="badge low">LOW RISK</span><span class="p-time">8 分钟前</span>
+              </div>
+              <div class="orbit">
+                <span class="o-node done"></span><span class="o-link done"></span>
+                <span class="o-node cur"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span>
+                <span class="o-lbl">报价谈判 41%</span>
+              </div>
+              <div class="p-text">王总，您说<span class="hl">同行报价低了 8 个点</span>——我们不比单价，比的是 90 天内的成交率。我把隔壁行业两个客户的数据拉给您，看完您再决定，不着急。</div>
+              <div class="p-why"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17h.01"/></svg>涉及价格对比表述 · 触发低风险规则 R3，建议人工复核</div>
+              <div class="p-act"><button class="btn primary">复制话术</button><button class="btn">换一版</button><button class="btn">驳回</button></div>
+            </div>
+
+            <div class="pcard block"><div class="energy"></div>
+              <div class="p-top">
+                <div class="ava-s a3">赵</div>
+                <div><div class="p-name">赵芳 · 私教会员</div><div class="p-meta">个微 zf_0321 · 低温 18°</div></div>
+                <span class="badge block">BLOCK</span><span class="p-time">15 分钟前</span>
+              </div>
+              <div class="orbit">
+                <span class="o-node cur"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span><span class="o-link dash"></span>
+                <span class="o-node"></span>
+                <span class="o-lbl">破冰期 12%</span>
+              </div>
+              <div class="p-text" style="opacity:.6">赵芳姐，今天来我们店里体验课吗？现……（<b style="color:var(--red)">命中硬规则：破冰期连续催促，违规过度承诺</b>）</div>
+              <div class="p-why"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Guard 硬拦截：禁用语「现在就来」+ 压迫式开场 · 已转人工</div>
+              <div class="p-act"><button class="btn">查看拦截原因</button><button class="btn">人工接管</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 8px"><h3>近 30 天成交</h3><span class="sub">赢单 2 · 流失 3 · ¥46,800</span></div>
+          <div class="chips" style="margin-bottom:9px"><span class="chip">异议 TOP · 价格贵 ×5</span><span class="chip">要考虑 ×3</span><span class="chip">师资稳定 ×2</span></div>
+          <div class="funnel">
+            <div class="fu"><span style="width:52px;flex:none">触达</span><div class="fb2" style="width:82%"></div><span class="fn">98</span></div>
+            <div class="fu"><span style="width:52px;flex:none">意向</span><div class="fb2" style="width:56%"></div><span class="fn">52</span></div>
+            <div class="fu"><span style="width:52px;flex:none">谈判</span><div class="fb2" style="width:30%"></div><span class="fn">24</span></div>
+            <div class="fu"><span style="width:52px;flex:none">成交</span><div class="fb2" style="width:12%;background:linear-gradient(90deg,var(--green),#0b6b40)"></div><span class="fn">5</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail">
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 11px"><h3>李梅 · 客户分析</h3><span class="sub">温度雷达 · 11 维</span></div>
+          <div class="temp-wrap">
+            <div class="radar">
+              <svg width="88" height="88" viewBox="0 0 88 88">
+                <circle class="track" cx="44" cy="44" r="34"/>
+                <circle class="val" cx="44" cy="44" r="34"/>
+              </svg>
+              <span class="blip"></span>
+            </div>
+            <div>
+              <div class="temp-num">78°</div>
+              <div class="temp-lv">高温度 · 意向确认期<small>较昨日 +6° · 触达 4/7 天</small></div>
+            </div>
+          </div>
+          <div class="d11">
+            <i><b style="height:80%"></b></i><i><b style="height:62%"></b></i><i><b style="height:71%"></b></i><i><b style="height:44%"></b></i><i><b style="height:88%"></b></i><i><b style="height:30%"></b></i><i><b style="height:55%"></b></i><i><b style="height:67%"></b></i><i><b style="height:40%"></b></i><i><b style="height:74%"></b></i><i><b style="height:52%"></b></i>
+          </div>
+          <div class="d11-cap"><span>需求·预算·决策权·时机·竞品…</span><span>11 维</span></div>
+        </div>
+
+        <div class="glass card" style="flex:1;min-height:84px">
+          <div class="card-h"><h3>当前会话</h3><span class="sub">客户 · 对话记录 · 防抖已合并</span></div>
+          <div class="card-b">
+            <div class="chat">
+              <div class="msg them">你们老师会不会中途换人啊？之前那个机构说得好好的，结果半年就换了。<span class="mt">20:33</span></div>
+              <div class="msg them">而且价格比你们便宜的也有<span class="mt">20:33</span></div>
+              <div class="msg me">李姐，师资稳定性我们是这样解决的——每位主讲都签了 3 年服务期，课后还有专属助教跟到孩子做完作业。<span class="mt">20:36 · 已发送</span></div>
+              <div class="typing"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 6px"><h3>今日待办</h3><span class="sub">收件箱 · 3 项</span></div>
+          <div class="todo"><div class="cb"></div><div class="tt">回访 王强（报价谈判）<small>冷却 2 天 · 温度 45°</small></div><span class="when">14:00</span></div>
+          <div class="todo overdue"><div class="cb"></div><div class="tt">登记昨天成交 · 周姐<small>金额待补录 · 逾期</small></div><span class="when">逾期</span></div>
+          <div class="todo"><div class="cb"></div><div class="tt">给陈总发方案 v2<small>昨天承诺今天给</small></div><span class="when">16:30</span></div>
+        </div>
+
+        <div class="glass temp-card">
+          <div class="card-h" style="padding:0 0 5px"><h3>最近客户</h3><span class="sub">温度排序</span></div>
+          <div class="todo" style="padding:4px 7px"><div class="ava-s a1" style="width:24px;height:24px;font-size:10.5px">李</div><div class="tt">李梅 · 启航教育<small>意向确认 · 78°</small></div><span class="badge hot">HOT</span></div>
+          <div class="todo" style="padding:4px 7px"><div class="ava-s a2" style="width:24px;height:24px;font-size:10.5px">陈</div><div class="tt">陈总 · 恒信物流<small>方案报价 · 61°</small></div><span class="badge warm">WARM</span></div>
+          <div class="todo" style="padding:4px 7px"><div class="ava-s a4" style="width:24px;height:24px;font-size:10.5px">周</div><div class="tt">周姐 · 悦己美甲<small>已成交 · 待回访</small></div><span class="badge won">成交</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 2 · 客户雷达（sessions · 对话记录）═══ -->
+  <section class="view" id="v-sessions">
+    <div class="glass topbar">
+      <div class="page-t">客户雷达<small>对话记录 · 双渠道会话 · 防抖合并</small></div>
+      <div class="pill"><span class="dot"></span>企微 5 会话</div>
+      <div class="pill"><span class="dot"></span>个微 4 会话</div>
+      <div class="pill"><span class="dot r"></span>2 人对话中</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">10 秒自动轮询</div></div>
+    </div>
+
+    <div class="two">
+      <div class="glass card clist">
+        <div class="card-h"><h3>会话列表</h3><span class="sub">9 人</span></div>
+        <div class="srch"><input class="inp" placeholder="搜索客户名称 / 阶段"></div>
+        <div class="card-b">
+          <div class="citem on"><div class="ava-s a1">李</div><div style="min-width:0"><div class="cn">李梅 · 启航教育</div><div class="cl">师资比同行便宜的有吗…</div></div><div class="last"><div class="lt">20:33</div></div><span class="unread">2</span></div>
+          <div class="citem"><div class="ava-s a2">王</div><div style="min-width:0"><div class="cn">王强 · 鸿泰贸易</div><div class="cl">同行报价低了 8 个点</div></div><div class="last"><div class="lt">20:28</div></div></div>
+          <div class="citem"><div class="ava-s a5">陈</div><div style="min-width:0"><div class="cn">陈总 · 恒信物流</div><div class="cl">方案我看看再说</div></div><div class="last"><div class="lt">18:12</div></div></div>
+          <div class="citem"><div class="ava-s a3">赵</div><div style="min-width:0"><div class="cn">赵芳 · 私教会员</div><div class="cl">[已转人工] 现在就能来吗</div></div><div class="last"><div class="lt">15:40</div></div></div>
+          <div class="citem"><div class="ava-s a4">周</div><div style="min-width:0"><div class="cn">周姐 · 悦己美甲</div><div class="cl">已成交 · 等周四回访</div></div><div class="last"><div class="lt">昨天</div></div></div>
+          <div class="citem"><div class="ava-s a2">吴</div><div style="min-width:0"><div class="cn">吴姐 · 康诺药房</div><div class="cl">[系统] 已标记流失</div></div><div class="last"><div class="lt">前天</div></div></div>
+          <div class="citem"><div class="ava-s a1">孙</div><div style="min-width:0"><div class="cn">孙哥 · 极速车品</div><div class="cl">冷启动 · 尚未回复</div></div><div class="last"><div class="lt">3 天前</div></div></div>
+          <div class="citem"><div class="ava-s a3">郑</div><div style="min-width:0"><div class="cn">郑经理 · 云帆科技</div><div class="cl">破冰期 · 温度 12°</div></div><div class="last"><div class="lt">4 天前</div></div></div>
+          <div class="citem"><div class="ava-s a5">钱</div><div style="min-width:0"><div class="cn">钱老师 · 明德学堂</div><div class="cl">电话已接通 · 约回访</div></div><div class="last"><div class="lt">上周</div></div></div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="chead">
+          <div class="ava-s a1">李</div>
+          <div style="min-width:0"><div class="nm">李梅 · 启航教育</div><div class="mth">企微 external_user_88 · 触达 4/7 天 · 最后活跃 20:33</div></div>
+          <span class="badge hot">78°</span>
+          <span class="badge ch">意向确认 62%</span>
+          <span style="margin-left:auto" class="btn-row">
+            <button class="btn sm">接管会话</button><button class="btn sm primary" onclick="showM('m1')">AI 建议回复</button><button class="btn sm" onclick="showM('m4')">电话逐字稿</button><button class="btn sm" onclick="showM('m6')">报价助手</button><button class="btn sm" onclick="go('analysis')">客户分析</button><button class="btn sm" onclick="showM('m2')">标记成交</button><button class="btn sm" onclick="showM('m3')">标记流失</button>
+          </span>
+        </div>
+        <div class="chatbody">
+          <div class="daybar">今天 · 4 月 12 日</div>
+          <div class="sysline">王老师加入会话 · 渠道：企业微信</div>
+          <div class="msg them">李哥你好，我加你主要是想问下孩子补课的事<span class="mt">20:31</span></div>
+          <div class="msg me">李姐您好！孩子几年级啦？薄弱科目是哪块？<span class="mt">20:32 · 已发送</span></div>
+          <div class="msg them">初一，数学比较吃力。你们老师会不会中途换人啊？之前那个机构说得好好的，结果半年就换了。<span class="mt">20:33</span></div>
+          <div class="msg them">而且价格比你们便宜的也有<span class="mt">20:33</span></div>
+          <div class="taskline">⚙ Guard 合并 2 条消息 · 生成建议回复 · 等待人工确认</div>
+          <div class="msg me">李姐，师资稳定性我们是这样解决的——每位主讲都签了 3 年服务期，课后还有专属助教跟到孩子做完作业。<span class="mt">20:36 · 已发送</span></div>
+          <div class="typing"><i></i><i></i><i></i></div>
+        </div>
+        <div class="composer">
+          <textarea class="ta" placeholder="写下你准备发给客户的内容…（人工确认后自行发送）"></textarea>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+            <span class="aichip">🔒 本程序不代发 · 复制内容后到微信窗口粘贴</span>
+            <span style="flex:1"></span>
+            <button class="btn">复制内容</button>
+            <button class="btn primary">记录为已发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 3 · 客户档案（analysis · 客户分析）═══ -->
+  <section class="view" id="v-analysis">
+    <div class="glass topbar">
+      <div class="page-t">客户档案<small>12 维画像 · 置信度 · 人工补充修订</small></div>
+      <div class="pill"><span class="dot"></span>已建档 127 人</div>
+      <div class="pill" style="color:var(--amber)"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>3 份档案待补充</div>
+      <div class="sp"></div>
+      <button class="btn primary" style="margin-left:8px">重新分析</button>
+    </div>
+
+    <div class="two">
+      <div class="glass card clist">
+        <div class="card-h"><h3>客户列表</h3><span class="sub">127 人</span></div>
+        <div class="srch"><input class="inp" placeholder="搜索客户名称 / 阶段"></div>
+        <div class="card-b">
+          <div class="citem on"><div class="ava-s a1">李</div><div style="min-width:0"><div class="cn">李梅 · 启航教育</div><div class="cl">意向确认 · 企微</div></div><div class="last"><span class="badge hot">78°</span></div></div>
+          <div class="citem"><div class="ava-s a2">王</div><div style="min-width:0"><div class="cn">王强 · 鸿泰贸易</div><div class="cl">报价谈判 · 个微</div></div><div class="last"><span class="badge warm">45°</span></div></div>
+          <div class="citem"><div class="ava-s a5">陈</div><div style="min-width:0"><div class="cn">陈总 · 恒信物流</div><div class="cl">方案报价 · 企微</div></div><div class="last"><span class="badge warm">61°</span></div></div>
+          <div class="citem"><div class="ava-s a3">赵</div><div style="min-width:0"><div class="cn">赵芳 · 私教会员</div><div class="cl">破冰期 · 个微</div></div><div class="last"><span class="badge cold">18°</span></div></div>
+          <div class="citem"><div class="ava-s a4">周</div><div style="min-width:0"><div class="cn">周姐 · 悦己美甲</div><div class="cl">已成交 · 个微</div></div><div class="last"><span class="badge won">成交</span></div></div>
+          <div class="citem"><div class="ava-s a2">吴</div><div style="min-width:0"><div class="cn">吴姐 · 康诺药房</div><div class="cl">已流失 · 企微</div></div><div class="last"><span class="badge lost">流失</span></div></div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="chead">
+          <div class="ava-s a1">李</div>
+          <div style="min-width:0"><div class="nm">李梅 · 启航教育</div><div class="mth">建档 03-28 · 最近更新 20:36 · 分析引擎 v2.4</div></div>
+          <span class="badge hot">78°</span><span class="badge ch">意向确认 62%</span>
+          <span style="margin-left:auto" class="btn-row"><button class="btn sm">导出档案</button><button class="btn sm primary">重新分析</button></span>
+        </div>
+        <div class="card-b">
+          <div class="a-sum">结论：<b>高意向家长，核心顾虑是师资稳定性与效果承诺</b>。预算可承受 4000–6000 元/学期，决策人是本人（孩子妈妈），关键决策依据是「老师不换人 + 助教跟到底」。建议本周内推免费测评完成临门一脚。</div>
+
+          <div class="mgrid">
+            <div class="mg"><b>41</b><span>消息总数</span></div>
+            <div class="mg"><b>18/23</b><span>我发 / 客户回</span></div>
+            <div class="mg hot"><b>1</b><span>静默天数</span></div>
+            <div class="mg"><b>9</b><span>往返轮次</span></div>
+            <div class="mg"><b>26h</b><span>最长空档</span></div>
+            <div class="mg"><b>3.2h</b><span>平均空档</span></div>
+            <div class="mg"><b>11<span style="font-size:10px;color:var(--ink-3)">min</span></b><span>客户平均回复</span></div>
+          </div>
+
+          <div class="sec-t">渠道与生命周期</div>
+          <div class="a-kv">
+            <div class="kv2">渠道<b>企微 external_user_88</b></div>
+            <div class="kv2">阶段<b>意向确认 62%</b></div>
+            <div class="kv2">温度<b>78° 高温度</b></div>
+            <div class="kv2">模式<b>AI 建议 · 人工发送</b></div>
+            <div class="kv2">意向<b>强（主动追问细节）</b></div>
+            <div class="kv2">下次跟进<b>周三 15:00 免费测评</b></div>
+            <div class="kv2">状态<b><span class="badge hot">进行中</span></b></div>
+            <div class="kv2">异议<b class="chips" style="display:flex"><span class="chip">师资稳定</span><span class="chip">价格</span></b></div>
+          </div>
+
+          <div class="sec-t">维度分析 · 12 维</div>
+          <div class="dim"><div class="dh">① 身份背景<span class="conf hi">置信 92%</span></div><div class="db"><b>初一学生家长，孩子妈妈本人决策</b> · 依据：消息中出现「孩子初一」「我来带孩子」。</div></div>
+          <div class="dim"><div class="dh">② 核心需求<span class="conf hi">置信 88%</span></div><div class="db"><b>数学补差，希望系统跟踪</b> · 依据：明确说「数学比较吃力」。</div></div>
+          <div class="dim"><div class="dh">③ 痛点<span class="conf hi">置信 90%</span></div><div class="db"><b>担心师资频繁更换影响学习连续性</b> · 依据：主动讲述上一机构换老师的负面经历。</div></div>
+          <div class="dim"><div class="dh">④ 预算<span class="conf mid">置信 64%</span></div><div class="db"><b>可承受约 4000–6000 元/学期</b> · 依据：对报价未直接拒绝，追问「便宜的也有」。</div></div>
+          <div class="dim"><div class="dh">⑤ 决策权<span class="conf hi">置信 85%</span></div><div class="db"><b>本人决策，未提及家人参与</b> · 依据：全程第一人称表态。</div></div>
+          <div class="dim"><div class="dh">⑥ 异议<span class="conf hi">置信 86%</span></div><div class="db"><b>师资稳定性、价格对比</b> · 依据：命中异议库 2 条。</div></div>
+          <div class="dim"><div class="dh">⑦ 风险<span class="conf mid">置信 58%</span></div><div class="db"><b>仍在比价，竞品接触中</b> · 依据：提到「便宜的也有」。</div></div>
+          <div class="dim"><div class="dh">⑧ 温度<span class="conf hi">置信 90%</span></div><div class="db"><b>78° 高温度，连续 4 天活跃</b> · 依据：触达与回复频率。</div></div>
+          <div class="dim"><div class="dh">⑨ 阶段<span class="conf hi">置信 87%</span></div><div class="db"><b>意向确认期 62%</b> · 依据：已确认需求并询问到店方式。</div></div>
+          <div class="dim"><div class="dh">⑩ 下一步<span class="conf hi">置信 83%</span></div><div class="db"><b>约周三免费测评 → 现场转化</b> · 依据：AI 建议已获客户积极回应。</div></div>
+          <div class="dim"><div class="dh">⑪ 证据<span class="conf hi">置信 95%</span></div><div class="db"><b>11 条关键消息已存档</b> · 依据：对话记录 · 防抖合并后 9 轮。</div></div>
+          <div class="dim"><div class="dh">⑫ 未知项<span class="conf lo">置信 —</span></div><div class="db"><b>付款方式偏好、孩子具体薄弱知识点、竞品名称</b> · 建议测评现场补齐。</div></div>
+
+          <div class="sec-t">人工补充信息</div>
+          <div class="note">📞 04-11 电话沟通 12 分钟，客户同意周三带孩子来测评<span class="del" title="删除">✕</span></div>
+          <div class="note">📝 客户提到大女儿在此前机构效果不错，但对更换老师不满<span class="del" title="删除">✕</span></div>
+          <div style="margin-top:9px">
+            <textarea class="ta" style="min-height:56px" placeholder="补充一条客户信息（电话要点 / 现场观察 / 新需求…）"></textarea>
+            <div class="btn-row" style="margin-top:8px"><button class="btn primary">添加并修订结论</button></div>
+            <div class="hint">补充后 AI 将重新生成 12 维结论，原结论保留为历史版本可回滚。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 4 · 存量导入（imports）═══ -->
+  <section class="view" id="v-imports">
+    <div class="glass topbar">
+      <div class="page-t">存量导入<small>文本 / 截图批量入库 · 先进待确认队列</small></div>
+      <div class="pill"><span class="dot"></span>已入库 118 人</div>
+      <div class="pill" style="color:var(--amber)"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>待确认 2 条</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">OCR 引擎在线</div></div>
+    </div>
+
+    <div class="two eq">
+      <div class="glass card">
+        <div class="card-h"><h3>导入存量客户</h3><span class="sub">文本粘贴 / 截图识别</span></div>
+        <div class="card-b" style="padding-top:8px">
+          <div class="fld"><label class="lbl">客户名称（可选，多行按行导入）</label><input class="inp" placeholder="例：李梅 · 启航教育"></div>
+          <div class="fld"><label class="lbl">渠道</label>
+            <select class="sel"><option>企业微信</option><option>个人微信</option></select>
+          </div>
+          <div class="fld" style="flex:1;display:flex;flex-direction:column"><label class="lbl">客户资料文本</label>
+            <textarea class="ta" style="min-height:150px" placeholder="每行一条，格式示例：&#10;李梅 | 启航教育 | 初一数学 | 高意向 | 备注：周三来测评&#10;王强 | 鸿泰贸易 | 采购负责人 | 报价谈判"></textarea>
+            <div class="hint">提交后先进入待确认队列，人工确认后才写入客户库，不会自动建档。</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary">提交文本导入</button>
+            <button class="btn">上传截图识别</button>
+            <span class="hint" style="margin:0" id="f-name">未选择文件</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-h"><h3>待确认导入</h3><span class="sub">2 条待处理</span><span class="more">清空</span></div>
+        <div class="card-b">
+          <div class="k-item"><div class="kh"><div class="ava-s a1" style="width:26px;height:26px;font-size:10.5px">刘</div><div class="kt">刘涛 · 恒昌机械</div><span class="badge ch">企微</span><span style="margin-left:auto" class="p-time">今天 19:02</span></div>
+            <div class="kb">采购部经理，年框询价，去年供应商合约 11 月到期。预计预算 8–12 万。</div>
+            <div class="ks"><span>来源：文本导入 · 第 3 行</span><span>解析置信 94%</span>
+              <span class="btn-row" style="margin-left:auto"><button class="btn sm" onclick="showM('m7')">预览</button><button class="btn sm primary">入库</button><button class="btn sm danger">放弃</button></span></div>
+          </div>
+          <div class="k-item"><div class="kh"><div class="ava-s a5" style="width:26px;height:26px;font-size:10.5px">杨</div><div class="kt">杨女士 · 私人微信好友</div><span class="badge ch">个微</span><span style="margin-left:auto" class="p-time">今天 18:44</span></div>
+            <div class="kb">经周姐转介绍，想咨询美甲店会员储值方案，本月内会做决定。</div>
+            <div class="ks"><span>来源：截图识别（shot_0412.png）</span><span>OCR 置信 88%</span>
+              <span class="btn-row" style="margin-left:auto"><button class="btn sm" onclick="showM('m7')">预览</button><button class="btn sm primary">入库</button><button class="btn sm danger">放弃</button></span></div>
+          </div>
+          <div class="empty"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M8 10h8M8 14h5"/></svg>没有更多待确认条目<br>新提交的导入会出现在这里，等你逐条确认。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 5 · 知识库（knowledge · 待确认知识）═══ -->
+  <section class="view" id="v-knowledge">
+    <div class="glass topbar">
+      <div class="page-t">知识库<small>AI 自动提炼 · 人工采纳后生效</small></div>
+      <div class="pill"><span class="dot"></span>已沉淀 86 条</div>
+      <div class="pill" style="color:var(--amber)"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>2 条待确认</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">BM25 检索 · 自动吸收</div></div>
+    </div>
+
+    <div class="glass card" style="flex:1">
+      <div class="card-h"><h3>待确认知识</h3><span class="sub">从对话与陪练中自动提炼 · 采纳后进入话术检索</span></div>
+      <div class="card-b">
+        <div class="k-item"><div class="kh"><div class="kt">师资稳定性标准话术</div><span class="badge ch">话术模板</span><span style="margin-left:auto" class="p-time">20:33 提炼</span></div>
+          <div class="kb">「每位主讲老师都签了 3 年服务期，课后有专属助教跟到孩子做完作业为止」——用于回应换老师/师资流失类异议，与李梅会话命中 2 次。</div>
+          <div class="ks"><span>来源：会话 · 李梅 · 启航教育</span><span>BM25 命中 0.91</span>
+            <span class="btn-row" style="margin-left:auto"><button class="btn sm primary">采纳</button><button class="btn sm">忽略</button></span></div>
+        </div>
+        <div class="k-item"><div class="kh"><div class="kt">90 天成交率对比打法</div><span class="badge ch">打法</span><span style="margin-left:auto" class="p-time">19:58 提炼</span></div>
+          <div class="kb">被同行比价时不比单价，改比「90 天内的成交率」，并附两个同行业客户数据案例——把价格战拉到效果维度。</div>
+          <div class="ks"><span>来源：会话 · 王强 · 鸿泰贸易</span><span>使用 3 次</span>
+            <span class="btn-row" style="margin-left:auto"><button class="btn sm primary">采纳</button><button class="btn sm">忽略</button></span></div>
+        </div>
+        <div class="sec-t">已生效 · 最近 3 条</div>
+        <div class="k-item" style="opacity:.85"><div class="kh"><div class="kt">免费测评邀约节奏</div><span class="badge pass">已采纳</span><span style="margin-left:auto" class="p-time">昨天</span></div>
+          <div class="kb">高温度客户（70°+）在需求确认后 24h 内邀约免费测评，超过 48h 未约则降级为回访待办。</div>
+          <div class="ks"><span>来源：陪练 · 场景「体验课邀约」</span><span>命中 6 次</span></div>
+        </div>
+        <div class="k-item" style="opacity:.85"><div class="kh"><div class="kt">储值卡异议应对</div><span class="badge pass">已采纳</span><span style="margin-left:auto" class="p-time">3 天前</span></div>
+          <div class="kb">「跑路了怎么办」→ 强调单店 5 年经营记录 + 支持随时按剩余次数退，先给安全感再谈金额。</div>
+          <div class="ks"><span>来源：会话 · 周姐 · 悦己美甲</span><span>命中 4 次</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 6 · 异议库（objections · 只读统计）═══ -->
+  <section class="view" id="v-objections">
+    <div class="glass topbar">
+      <div class="page-t">异议库<small>自动统计 · 只读（随成交/流失沉淀）</small></div>
+      <div class="pill"><span class="dot"></span>收录 12 类异议</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">近 90 天窗口</div></div>
+    </div>
+
+    <div class="glass card" style="flex:1">
+      <div class="card-h"><h3>客户异议库</h3><span class="sub">出现次数 · 关联成交率 · 典型片段 · 只读</span></div>
+      <div class="card-b">
+        <div class="o-row"><div class="on">价格贵 / 同行更便宜</div><div class="sn">「价格比你们便宜的也有」— 王强 · 鸿泰贸易</div>
+          <div class="stat"><span class="n">出现 14 次</span><span class="n">成交 2</span><span class="rate">14%</span><span class="badge warm">待破</span></div></div>
+        <div class="o-row"><div class="on">要回家商量 / 再考虑</div><div class="sn">「我回去和家里人商量一下」— 陈总 · 恒信物流</div>
+          <div class="stat"><span class="n">出现 9 次</span><span class="n">成交 2</span><span class="rate">22%</span><span class="badge pass">可解</span></div></div>
+        <div class="o-row"><div class="on">师资 / 服务稳定性</div><div class="sn">「老师会不会中途换人」— 李梅 · 启航教育</div>
+          <div class="stat"><span class="n">出现 7 次</span><span class="n">成交 3</span><span class="rate">43%</span><span class="badge pass">已破解</span></div></div>
+        <div class="o-row"><div class="on">预算超出 / 太贵了</div><div class="sn">「这个价格超出我们今年预算了」— 刘涛 · 恒昌机械</div>
+          <div class="stat"><span class="n">出现 6 次</span><span class="n">成交 1</span><span class="rate">17%</span><span class="badge low">高流失</span></div></div>
+        <div class="o-row"><div class="on">不着急 / 暂时不需要</div><div class="sn">「暂时用不上，先不用了」— 孙哥 · 极速车品</div>
+          <div class="stat"><span class="n">出现 5 次</span><span class="n">成交 0</span><span class="rate">0%</span><span class="badge block">冷启动</span></div></div>
+        <div class="o-row"><div class="on">已和竞品在谈</div><div class="sn">「隔壁那家给我报更低」— 吴姐 · 康诺药房</div>
+          <div class="stat"><span class="n">出现 4 次</span><span class="n">成交 0</span><span class="rate">0%</span><span class="badge block">高流失</span></div></div>
+        <div class="hint" style="margin-top:6px">本页为只读统计，异议随「标记成交 / 标记流失」自动沉淀，无需手动维护；话术层面对应方案见知识库。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 7 · 销售陪练（roleplay）═══ -->
+  <section class="view" id="v-roleplay">
+    <div class="glass topbar">
+      <div class="page-t">销售陪练<small>AI 扮演客户 · 对练后评分复盘</small></div>
+      <div class="pill"><span class="dot"></span>累计对练 23 场</div>
+      <div class="pill"><span class="dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span>平均分 82</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">Ctrl+Enter 发送回复</div></div>
+    </div>
+
+    <div class="two">
+      <div class="glass card">
+        <div class="card-h"><h3>发起陪练</h3><span class="sub">场景 · 难度</span></div>
+        <div class="card-b" style="padding-top:8px">
+          <div class="fld"><label class="lbl">场景</label>
+            <select class="sel"><option>体验课邀约（教育）</option><option>报价异议（同行低价）</option><option>储值卡安全异议（美业）</option><option>冷启动首谈（新客户）</option><option>临门一脚 · 促成交</option></select></div>
+          <div class="fld"><label class="lbl">难度</label>
+            <select class="sel"><option>简单</option><option selected>普通</option><option>困难（客户更挑剔）</option></select></div>
+          <button class="btn primary" style="width:100%">开始陪练</button>
+
+          <div class="sec-t">进行中 · 第 3 轮</div>
+          <div class="a-sum">场景：客户李女士担心老师换人，同时提到同行更便宜。你需要在 3 轮内化解两大异议并推进到到店。</div>
+          <div class="fld" style="margin-top:9px"><textarea class="ta" placeholder="输入你的回复…（Ctrl+Enter 发送）"></textarea></div>
+          <div class="btn-row"><button class="btn primary">发送回复</button><button class="btn danger">结束并评分</button></div>
+          <div class="hint">AI 将按异议化解、推进节奏、话术合规三个维度给出评分与建议。</div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-h"><h3>对练记录</h3><span class="sub">第 3 场 · 体验课邀约 · 普通</span></div>
+        <div class="card-b">
+          <div class="rp-turn"><div class="who"><b>AI · 扮演客户</b><span>第 1 轮</span></div>
+            <div class="say">你好，我在你们隔壁那家也问了，价格差不多吧？我还没想好要不要给孩子报。</div></div>
+          <div class="rp-turn me"><div class="who"><b>我</b><span>第 1 轮</span></div>
+            <div class="say">理解，选机构本来就该多比较。方便问下孩子几年级、哪科吃力吗？我先帮你把情况弄清楚，您再决定也不迟。</div></div>
+          <div class="rp-turn"><div class="who"><b>AI · 扮演客户</b><span>第 2 轮</span></div>
+            <div class="say">初一，数学。但我最怕的就是换老师，之前那个机构说得好好的，半年就换了，钱也花了孩子也折腾。</div></div>
+          <div class="rp-turn me"><div class="who"><b>我</b><span>第 2 轮</span></div>
+            <div class="say">您这个顾虑特别真实。我们每位主讲都签了 3 年服务期，课后还有专属助教跟到孩子做完作业——老师不换人，效果才谈得上。</div></div>
+          <div class="score-blk">
+            <div class="sc">88<em>评分</em></div>
+            <div class="fb"><b>反馈：</b>异议化解到位（师资稳定性回应直击痛点），已推进至到店邀约。<b>扣分点：</b>未处理「价格对比」异议，建议在第 3 轮切入「90 天成交率」打法；结尾可给两个具体到店时间供选择，降低决策成本。</div>
+          </div>
+          <div class="rp-turn me" style="margin-top:10px"><div class="who"><b>我</b><span>第 3 轮</span></div>
+            <div class="say">周三下午 4 点还是晚上 7 点，带孩子来做个免费数学测评？不报名也没关系，先把薄弱点摸清楚。</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 8 · 智能体（agent · 助理设定 + 投喂沉淀）═══ -->
+  <section class="view" id="v-agent">
+    <div class="glass topbar">
+      <div class="page-t">智能体<small>助理人设 · 打法沉淀 · 投喂学习</small></div>
+      <div class="pill"><span class="dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span>助理已启用</div>
+      <div class="pill"><span class="dot"></span>已沉淀打法 34 条</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">设定即时生效</div></div>
+    </div>
+
+    <div class="two eq">
+      <div class="glass card">
+        <div class="card-h"><h3>助理设定</h3><span class="sub">人设 · 铁律 · 禁忌</span></div>
+        <div class="card-b" style="padding-top:8px">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="sw on"></span><span style="font-size:12.5px;font-weight:640">启用 AI 销售助理</span><span class="hint" style="margin:0">关闭后仅记录，不生成建议</span></div>
+          <div class="fgrid">
+            <div class="fld"><label class="lbl">助理名称</label><input class="inp" value="虎哥"></div>
+            <div class="fld"><label class="lbl">角色定位</label><input class="inp" value="资深课程顾问 · 8 年经验"></div>
+          </div>
+          <div class="fld"><label class="lbl">目标</label><input class="inp" value="把高温客户推进到到店测评，30 天内促成报名"></div>
+          <div class="fld"><label class="lbl">语气风格</label><textarea class="ta" style="min-height:52px">像老朋友一样亲切，多用具体数字和案例，不绕弯子；客户有情绪先共情再给方案。</textarea></div>
+          <div class="fld"><label class="lbl">打法铁律（每行一条，模型必须遵守）</label><textarea class="ta" style="min-height:88px">被比价时不比单价，改比 90 天成交率
+师资异议必须带「3 年服务期 + 助教跟到底」
+任何承诺不给百分比，只给可验证的事实
+客户连续 2 条消息没回复就降级为回访待办</textarea></div>
+          <div class="fld"><label class="lbl">禁忌（绝不出现）</label><textarea class="ta" style="min-height:64px">「现在就来」「最后一天」「错过再等一年」等压迫话术
+编造师资、升学率等不可验证信息</textarea></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="sw on"></span><span style="font-size:12.5px">知识库自动吸收</span><span class="hint" style="margin:0">注入条数上限 <input class="inp" style="width:56px;padding:4px 8px" value="5"></span></div>
+          <div class="btn-row"><button class="btn primary">保存设定</button></div>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-h"><h3>投喂与沉淀</h3><span class="sub">投喂素材 → AI 提炼打法 → 人工启停</span></div>
+        <div class="card-b" style="padding-top:8px">
+          <div class="fld"><label class="lbl">投喂（粘贴聊天记录 / 成功案例 / 朋友圈素材…）</label><textarea class="ta" style="min-height:88px" placeholder="把觉得有价值的对话或素材粘进来，AI 会提炼成可复用的打法"></textarea></div>
+          <div style="display:flex;align-items:center;gap:12px" class="btn-row">
+            <span class="chk on" onclick="this.classList.toggle('on')"><i></i>同时写入知识库</span>
+            <span style="flex:1"></span>
+            <button class="btn primary">投喂并学习</button>
+          </div>
+          <div class="fld" style="margin-top:12px"><label class="lbl">手动新增打法</label>
+            <div style="display:flex;gap:8px"><input class="inp" placeholder="例：周末到店客户先领伴手礼再谈单"><button class="btn">新增</button></div></div>
+
+          <div class="sec-t">本次提炼（3 条）</div>
+          <div class="k-item" style="border-color:rgba(255,45,85,.3)"><div class="kh"><div class="kt">① 伴手礼破冰</div><span class="badge low">待确认</span></div>
+            <div class="kb">到店客户先送定制文具伴手礼建立好感，再进入需求访谈，破冰时间平均缩短 4 分钟。</div>
+            <div class="ks"><span>来源：投喂素材</span><span class="btn-row" style="margin-left:auto"><button class="btn sm primary">采纳</button><button class="btn sm">忽略</button></span></div></div>
+          <div class="k-item" style="border-color:rgba(255,45,85,.3)"><div class="kh"><div class="kt">② 转介绍话术</div><span class="badge low">待确认</span></div>
+            <div class="kb">老客户转介绍开口时机：课后反馈当天，用「孩子进步」切入而非直接要人。</div>
+            <div class="ks"><span>来源：投喂素材</span><span class="btn-row" style="margin-left:auto"><button class="btn sm primary">采纳</button><button class="btn sm">忽略</button></span></div></div>
+
+          <div class="sec-t">已沉淀打法</div>
+          <div class="p-item"><div class="ph"><div class="pt">90 天成交率对比法</div><span class="badge pass">启用中</span></div>
+            <div class="pb">被比价时不比单价，改比 90 天内的成交率，并附两个同行业客户数据案例。</div>
+            <div class="ps"><span>来源：会话 · 王强</span><span>命中 12 次</span><span>04-10</span><span class="btn-row" style="margin-left:auto"><button class="btn sm">停用</button></span></div></div>
+          <div class="p-item"><div class="ph"><div class="pt">师资稳定三件套</div><span class="badge pass">启用中</span></div>
+            <div class="pb">3 年服务期 + 助教跟到底 + 换师 24h 内通知并补课。</div>
+            <div class="ps"><span>来源：陪练</span><span>命中 9 次</span><span>04-08</span><span class="btn-row" style="margin-left:auto"><button class="btn sm">停用</button></span></div></div>
+          <div class="p-item off"><div class="ph"><div class="pt">节日冲单倒计时</div><span class="badge lost">已停用</span></div>
+            <div class="pb">活动最后 48h 制造紧迫感——与铁律「禁压迫话术」冲突，建议保持停用。</div>
+            <div class="ps"><span>来源：投喂</span><span>命中 2 次</span><span>03-22</span><span class="btn-row" style="margin-left:auto"><button class="btn sm primary">恢复</button></span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 视图 9 · 设置（settings · 运行设置 5 组）═══ -->
+  <section class="view" id="v-settings">
+    <div class="glass topbar">
+      <div class="page-t">设置<small>模型接入 · 业务画像 · 渠道 · 悬浮助手 · 阈值</small></div>
+      <div class="pill"><span class="dot"></span>配置已保存 · 今日 09:12</div>
+      <div class="sp"></div>
+      <div class="clockbox"><div class="t">20:41</div><div class="d">修改后需点「保存并生效」</div></div>
+    </div>
+
+    <div class="glass card" style="flex:1">
+      <div class="card-b" style="padding:12px 15px">
+        <details class="set" open><summary><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M8 10h.01M12 10h.01"/></svg></span>① 模型接入<span class="car">▶</span></summary>
+          <div class="setb">
+            <div class="fgrid">
+              <div class="fld"><label class="lbl">API Base URL</label><input class="inp" value="https://api.deepseek.com/v1"></div>
+              <div class="fld"><label class="lbl">API Key</label><input class="inp" type="password" placeholder="已保存，留空表示不修改"></div>
+              <div class="fld"><label class="lbl">裁判模型（Guard 判定）</label><input class="inp" value="deepseek-chat"></div>
+              <div class="fld"><label class="lbl">写作模型（话术生成）</label><input class="inp" value="deepseek-chat"></div>
+              <div class="fld"><label class="lbl">请求超时（秒）</label><input class="inp" value="60"></div>
+              <div class="fld" style="display:flex;align-items:center"><span class="chk on" onclick="this.classList.toggle('on')"><i></i>使用演示模型（无需 Key）</span></div>
+            </div>
+          </div></details>
+
+        <details class="set" open><summary><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg></span>② 业务画像<span class="car">▶</span></summary>
+          <div class="setb">
+            <div class="fgrid">
+              <div class="fld"><label class="lbl">品牌 / 产品名称</label><input class="inp" value="启航教育 · 1v1 数学提分"></div>
+              <div class="fld"><label class="lbl">价格政策</label><input class="inp" value="暑期 4200 元 / 32 课时"></div>
+            </div>
+            <div class="fld"><label class="lbl">产品和服务</label><textarea class="ta" style="min-height:60px">1v1 定制课 + 课后助教跟踪 + 每周学情报告；主讲签 3 年服务期。</textarea></div>
+            <div class="fld"><label class="lbl">目标客户画像</label><textarea class="ta" style="min-height:60px">初中生家长（决策人多为妈妈），孩子数学 70–100 分区间，重视师资稳定性与效果可验证。</textarea></div>
+            <div class="fld"><label class="lbl">其他（忌语 / 底线 / 特色）</label><textarea class="ta" style="min-height:52px">不承诺提分幅度；免费测评首次到店；老生续费享 95 折。</textarea></div>
+          </div></details>
+
+        <details class="set" open><summary><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12h16M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></span>③ 渠道接入<span class="car">▶</span></summary>
+          <div class="setb">
+            <div class="fgrid">
+              <div class="fld"><label class="lbl">企业微信通道</label><select class="sel"><option>桌面自动化（OCR 读取）</option><option>文件桥</option></select></div>
+              <div class="fld"><label class="lbl">个人微信通道</label><select class="sel"><option>wxauto</option><option>文件桥</option></select></div>
+              <div class="fld"><label class="lbl">企微窗口类名</label><input class="inp" value="WeWorkWindow"></div>
+              <div class="fld"><label class="lbl">窗口标题关键字</label><input class="inp" value="企业微信"></div>
+              <div class="fld"><label class="lbl">OCR 置信度阈值</label><input class="inp" value="0.82"></div>
+            </div>
+            <div class="btn-row"><button class="btn">测试企业微信连接</button><button class="btn">测试个人微信连接</button><span class="hint" style="margin:0;color:var(--green)">✓ 企微已连接 · 个微已连接</span></div>
+          </div></details>
+
+        <details class="set"><summary><span class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></span>④ AI 悬浮助手<span class="car">▶</span></summary>
+          <div class="setb">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="sw on"></span><span style="font-size:12.5px">常驻悬浮窗</span><span class="hint" style="margin:0">置顶小窗：选中任意客户即可看温度 / 建议 / 话术</span></div>
+            <div class="fld"><label class="lbl">默认采集通道</label><select class="sel"><option>剪贴板</option><option>当前激活窗口 OCR</option></select></div>
+            <div class="hint">悬浮窗仅读取与展示，发送仍需回到微信窗口手动完成。</div>
+          </div></details>
+
+        <details class="set"><summary><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v10M12 18h.01"/><circle cx="12" cy="12" r="9"/></svg></span>⑤ 提醒与阈值<span class="car">▶</span></summary>
+          <div class="setb">
+            <div class="fgrid">
+              <div class="fld"><label class="lbl">Webhook 地址</label><input class="inp" placeholder="https://…"></div>
+              <div class="fld"><label class="lbl">提醒演练模式</label><select class="sel"><option>关</option><option>开（推送到演示通道）</option></select></div>
+              <div class="fld"><label class="lbl">初始温度（°）</label><input class="inp" value="20"></div>
+              <div class="fld"><label class="lbl">销售机会温度（°）</label><input class="inp" value="40"></div>
+              <div class="fld"><label class="lbl">临门一脚温度（°）</label><input class="inp" value="70"></div>
+            </div>
+          </div></details>
+
+        <div class="btn-row" style="margin-top:4px">
+          <button class="btn primary">保存并生效</button>
+          <button class="btn">放弃修改</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!--VIEWS-->
+  </main>
+</div>
+
+<!-- ═══ 弹窗层 · 对应 webui.py 6 类弹窗 ═══ -->
+
+<!-- m1 · 待人工确认弹窗（候选话术网格 + 建议行） -->
+<div class="mask" id="m1" onclick="if(event.target===this)hideM('m1')">
+  <div class="glass modal">
+    <div class="m-h"><div class="ava-s a1">李</div><div><h3>待人工确认 · 李梅 · 启航教育</h3><div class="mth" style="font-size:10.5px;color:var(--ink-3)">Guard PASS · 命中异议「师资稳定性」· BM25 0.91</div></div><span class="x" onclick="hideM('m1')">✕</span></div>
+    <div class="m-b">
+      <div class="vgrid">
+        <div class="vcard on"><div class="vt">版本 A · 共情+方案<span class="pick"></span></div>李姐，您担心的师资稳定性我们是这样解决的——每位主讲老师都签了 3 年服务期，而且课后有专属助教跟到孩子做完作业为止。</div>
+        <div class="vcard"><div class="vt">版本 B · 案例背书<span class="pick"></span></div>李姐，跟您同小区的朵朵妈妈去年也有这个顾虑，她家孩子跟了咱们王老师一整年，数学从 72 提到 91，老师从没换过。</div>
+        <div class="vcard"><div class="vt">版本 C · 邀约推进<span class="pick"></span></div>李姐，耳听为虚——周三带孩子来做个免费测评，您现场见到老师和孩子上课的状态，比我说一百句都管用。</div>
+      </div>
+      <div class="sug">
+        <span class="sg rk">风险 <b>PASS</b> 无禁用语</span>
+        <span class="sg">跟进建议 <b>24h 内未回复自动建回访待办</b></span>
+        <span class="sg">下一步 <b>约周三免费测评</b></span>
+      </div>
+      <div class="fld" style="margin-top:12px"><label class="lbl">回复内容（可编辑后再复制）</label><textarea class="ta" style="min-height:70px">李姐，您担心的师资稳定性我们是这样解决的——每位主讲老师都签了 3 年服务期，而且课后有专属助教跟到孩子做完作业为止。您看周三下午还是晚上方便？</textarea></div>
+      <div class="p-why" style="font-size:11px;color:var(--ink-2);background:var(--red-soft);border:1px solid var(--stroke);border-radius:11px;padding:8px 12px">① 复制话术 → ② 到微信 / 企微窗口粘贴发送 → ③ 回来点「已发送」记录出站 · 本程序不会替你发消息</div>
+    </div>
+    <div class="m-f"><button class="btn danger" onclick="hideM('m1')">拒绝</button><button class="btn primary" onclick="hideM('m1')">复制话术</button><button class="btn" onclick="hideM('m1')">已发送</button></div>
+  </div>
+</div>
+
+<!-- m2 · 标记成交 -->
+<div class="mask" id="m2" onclick="if(event.target===this)hideM('m2')">
+  <div class="glass modal" style="width:460px">
+    <div class="m-h"><h3>标记成交 · 李梅 · 启航教育</h3><span class="x" onclick="hideM('m2')">✕</span></div>
+    <div class="m-b">
+      <div class="fgrid">
+        <div class="fld"><label class="lbl">成交金额（¥）</label><input class="inp" value="4200"></div>
+        <div class="fld"><label class="lbl">成交日期</label><input class="inp" value="2026-04-12"></div>
+      </div>
+      <div class="fld"><label class="lbl">备注（将沉淀进异议库 / 知识库）</label><textarea class="ta" style="min-height:60px" placeholder="客户最终被什么打动？还有哪些异议没解决？"></textarea></div>
+      <div class="hint">标记后自动统计进「近 30 天成交 / 赢单率」，关联异议计入成交率。</div>
+    </div>
+    <div class="m-f"><button class="btn" onclick="hideM('m2')">取消</button><button class="btn primary" onclick="hideM('m2')">确认成交</button></div>
+  </div>
+</div>
+
+<!-- m3 · 标记流失 -->
+<div class="mask" id="m3" onclick="if(event.target===this)hideM('m3')">
+  <div class="glass modal" style="width:460px">
+    <div class="m-h"><h3>标记流失 · 吴姐 · 康诺药房</h3><span class="x" onclick="hideM('m3')">✕</span></div>
+    <div class="m-b">
+      <div class="fld"><label class="lbl">流失原因</label>
+        <select class="sel"><option>选择原因…</option><option>价格超出预算</option><option>选择了竞品</option><option>需求消失 / 暂不需要</option><option>失联无回应</option><option>其他</option></select></div>
+      <div class="fld"><label class="lbl">备注</label><textarea class="ta" style="min-height:60px" placeholder="可写竞品报价、最后沟通要点，供复盘"></textarea></div>
+      <div class="hint">流失原因计入异议库成交率统计。</div>
+    </div>
+    <div class="m-f"><button class="btn" onclick="hideM('m3')">取消</button><button class="btn primary" onclick="hideM('m3')">确认流失</button></div>
+  </div>
+</div>
+
+<!-- m4 · 电话逐字稿 -->
+<div class="mask" id="m4" onclick="if(event.target===this)hideM('m4')">
+  <div class="glass modal" style="width:600px">
+    <div class="m-h"><div class="ava-s a1">李</div><h3>电话逐字稿 · 李梅 · 启航教育（78°）</h3><span class="x" onclick="hideM('m4')">✕</span></div>
+    <div class="m-b">
+      <div class="sec-t" style="margin-top:6px">开场白</div>
+      <div class="a-sum" style="margin:0">李姐您好，我是启航教育的王老师，前两天在微信上聊过孩子数学的事——今天给您打个电话，主要是测评名额下来了，周三下午有个空位。</div>
+      <div class="sec-t">需求确认</div>
+      <div class="note" style="margin-bottom:6px">确认：孩子初一 · 数学吃力 · 担心换老师 · 预算 4000–6000</div>
+      <div class="sec-t">异议应对</div>
+      <div class="note" style="margin-bottom:6px">「再考虑」→ 唯一成本是孩子时间，测评不收费不绑定；「要商量」→ 拉孩子爸爸进三方，或发学情报告佐证。</div>
+      <div class="sec-t">下一步</div>
+      <div class="note" style="margin-bottom:6px">锁定周三 16:00 或 19:00 二选一 → 挂断后立即发确认短信 + 地点。</div>
+      <div class="sec-t">记录通话</div>
+      <div class="fgrid">
+        <div class="fld"><label class="lbl">通话结果</label><select class="sel"><option>已接通</option><option>未接通</option><option>约定回访</option><option>达成意向</option></select></div>
+        <div class="fld"><label class="lbl">时长（分钟）</label><input class="inp" value="12"></div>
+      </div>
+      <div class="fld"><textarea class="ta" style="min-height:52px" placeholder="通话总结 / 客户原话要点…"></textarea></div>
+    </div>
+    <div class="m-f"><button class="btn" onclick="hideM('m4')">关闭</button><button class="btn primary" onclick="hideM('m4')">保存通话记录</button></div>
+  </div>
+</div>
+
+<!-- m6 · 报价助手 -->
+<div class="mask" id="m6" onclick="if(event.target===this)hideM('m6')">
+  <div class="glass modal" style="width:520px">
+    <div class="m-h"><h3>报价助手 · 陈总 · 恒信物流</h3><span class="badge low">LOW RISK</span><span class="x" onclick="hideM('m6')">✕</span></div>
+    <div class="m-b">
+      <div class="a-sum">判定：<b>暂不建议直接报价</b>。客户仅表达过「先看看方案」，需求与预算维度置信度不足 60%，直接报价容易被锚定。</div>
+      <div class="sec-t" style="margin-top:10px">已具备</div>
+      <div class="chips"><span class="chip">身份：采购负责人</span><span class="chip">阶段：方案报价 61°</span></div>
+      <div class="sec-t">仍缺失</div>
+      <div class="chips"><span class="chip" style="color:var(--amber)">年框数量 / 频次</span><span class="chip" style="color:var(--amber)">现有供应商合约到期时间</span><span class="chip" style="color:var(--amber)">决策链（是否有上级）</span></div>
+      <div class="sec-t">建议先问</div>
+      <div class="note" style="margin-bottom:6px">「咱们一年大概多少货量、多久发一批？现有供应商合约什么时候到期？」</div>
+      <div class="sec-t">可参考档位</div>
+      <div class="o-row" style="margin-bottom:6px"><div class="on">基础档</div><div class="sn">按单报价 · 无年框承诺</div><div class="stat"><span class="rate">¥120/单 起</span></div></div>
+      <div class="o-row"><div class="on">年框档</div><div class="sn">季度结算 · 含优先调度</div><div class="stat"><span class="rate">约 ¥9.6 万/年</span></div></div>
+    </div>
+    <div class="m-f"><button class="btn" onclick="hideM('m6')">关闭</button><button class="btn primary" onclick="hideM('m6')">复制探需话术</button></div>
+  </div>
+</div>
+
+<!-- m7 · 导入预览 -->
+<div class="mask" id="m7" onclick="if(event.target===this)hideM('m7')">
+  <div class="glass modal" style="width:480px">
+    <div class="m-h"><h3>导入预览 · 刘涛 · 恒昌机械</h3><span class="x" onclick="hideM('m7')">✕</span></div>
+    <div class="m-b">
+      <div class="a-kv" style="grid-template-columns:1fr 1fr">
+        <div class="kv2">客户名称<b>刘涛 · 恒昌机械</b></div>
+        <div class="kv2">渠道<b>企业微信</b></div>
+        <div class="kv2">角色<b>采购部经理</b></div>
+        <div class="kv2">预计预算<b>¥8–12 万 / 年</b></div>
+      </div>
+      <div class="fld" style="margin-top:10px"><label class="lbl">原文（第 3 行）</label><textarea class="ta" style="min-height:56px" readonly>刘涛 | 恒昌机械 | 采购负责人 | 年框询价 | 去年供应商合约 11 月到期 | 预算 8–12 万</textarea></div>
+      <div class="hint">入库后即建档并进入 AI 分析队列，可在「客户档案」查看。</div>
+    </div>
+    <div class="m-f"><button class="btn danger" onclick="hideM('m7')">放弃</button><button class="btn primary" onclick="hideM('m7')">确认入库</button></div>
+  </div>
+</div>
+
+<script>
+function toggleNav(){document.body.classList.toggle('nav-open')}
+function showM(id){document.getElementById(id).classList.add('show')}
+function hideM(id){document.getElementById(id).classList.remove('show')}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.getElementById('v-'+v).classList.add('active');
+  document.querySelectorAll('.rn-item').forEach(x=>x.classList.toggle('active',x.dataset.v===v))}
+document.querySelectorAll('.rn-item[data-v]').forEach(x=>x.onclick=()=>go(x.dataset.v));
+(function(){var h=location.hash;
+if(h.indexOf('open')>-1)document.body.classList.add('nav-open');
+if(h.indexOf('light')>-1){document.body.classList.remove('dark');document.body.classList.add('light')}
+if(h.indexOf('shot')>-1)document.body.classList.add('shot');
+var m=h.match(/p=([a-z]+)/);if(m&&document.getElementById('v-'+m[1]))go(m[1]);
+})();
+</script>
+
+</body>
+</html>

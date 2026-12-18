@@ -1,0 +1,28 @@
+{
+  "name": "weixin_send",
+  "label": "发微信消息",
+  "description": "把一条消息发到微信(通过已扫码登录的 iLink 机器人)。需要 to(微信 openid/群 id)和 text。内容会自动转成微信可读纯文本并按长度分条,context_token 失效会自动重试一次。",
+  "description_language": "zh",
+  "category": "渠道",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "to": {
+        "type": "string",
+        "description": "接收方:微信联系人的 openid,或群会话 id"
+      },
+      "text": {
+        "type": "string",
+        "description": "要发送的内容,支持 Markdown(发送前会转成纯文本)"
+      },
+      "ownerId": {
+        "type": "string",
+        "description": "可选。管理员在多个已登录机器人时指定用哪个账号的机器人;成员固定使用自己的,不允许指定他人"
+      }
+    },
+    "required": ["to", "text"]
+  },
+  "entry": "main.ts",
+  "function_list": ["main.execute"],
+  "toggleable": true
+}
