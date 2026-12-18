@@ -1,0 +1,735 @@
+﻿2026-12-18T06:55:54.0111404Z Current runner version: '2.338.2'
+2026-12-18T06:55:54.0138542Z ##[group]Runner Image Provisioner
+2026-12-18T06:55:54.0139377Z Hosted Compute Agent
+2026-12-18T06:55:54.0139949Z Version: 20261207.648
+2026-12-18T06:55:54.0140558Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-18T06:55:54.0141219Z Build Date: 2026-12-07T12:11:09Z
+2026-12-18T06:55:54.0141903Z Worker ID: {afca1e89-e3ec-4f01-aa0e-8abdccb5a4b6}
+2026-12-18T06:55:54.0142617Z Region: westus2
+2026-12-18T06:55:54.0143099Z Cloud: Azure
+2026-12-18T06:55:54.0143587Z ##[endgroup]
+2026-12-18T06:55:54.0145007Z ##[group]Operating System
+2026-12-18T06:55:54.0145677Z Microsoft Windows Server 2025
+2026-12-18T06:55:54.0146287Z 10.0.26100
+2026-12-18T06:55:54.0146757Z Datacenter
+2026-12-18T06:55:54.0147233Z ##[endgroup]
+2026-12-18T06:55:54.0147712Z ##[group]Runner Image
+2026-12-18T06:55:54.0148270Z Image: windows-2025-vs2026
+2026-12-18T06:55:54.0148811Z Version: 20261213.340.1
+2026-12-18T06:55:54.0150225Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+2026-12-18T06:55:54.0152146Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+2026-12-18T06:55:54.0153106Z ##[endgroup]
+2026-12-18T06:55:54.0154192Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T06:55:54.0156032Z Contents: write
+2026-12-18T06:55:54.0156648Z Metadata: read
+2026-12-18T06:55:54.0157399Z ##[endgroup]
+2026-12-18T06:55:54.0159715Z Secret source: Actions
+2026-12-18T06:55:54.0160617Z Cache mode: write
+2026-12-18T06:55:54.0161336Z Prepare workflow directory
+2026-12-18T06:55:54.1690235Z Prepare all required actions
+2026-12-18T06:55:54.1776107Z Getting action download info
+2026-12-18T06:55:54.5982866Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-18T06:55:54.7263090Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-18T06:55:54.8756183Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-18T06:55:55.3227980Z Complete job name: Build (windows)
+2026-12-18T06:55:55.6314166Z ##[group]Run actions/checkout@v4
+2026-12-18T06:55:55.6315681Z with:
+2026-12-18T06:55:55.6316469Z   repository: yan418290/WeChat-sale
+2026-12-18T06:55:55.6324742Z   token: ***
+2026-12-18T06:55:55.6326648Z   ssh-strict: true
+2026-12-18T06:55:55.6327506Z   ssh-user: git
+2026-12-18T06:55:55.6328321Z   persist-credentials: true
+2026-12-18T06:55:55.6329352Z   clean: true
+2026-12-18T06:55:55.6330192Z   sparse-checkout-cone-mode: true
+2026-12-18T06:55:55.6331148Z   fetch-depth: 1
+2026-12-18T06:55:55.6331935Z   fetch-tags: false
+2026-12-18T06:55:55.6332738Z   show-progress: true
+2026-12-18T06:55:55.6333534Z   lfs: false
+2026-12-18T06:55:55.6334269Z   submodules: false
+2026-12-18T06:55:55.6335069Z   set-safe-directory: true
+2026-12-18T06:55:55.6335973Z   allow-unsafe-pr-checkout: false
+2026-12-18T06:55:55.6337316Z env:
+2026-12-18T06:55:55.6338070Z   PYTHONIOENCODING: utf-8
+2026-12-18T06:55:55.6338924Z ##[endgroup]
+2026-12-18T06:55:55.7817544Z Syncing repository: yan418290/WeChat-sale
+2026-12-18T06:55:55.7820374Z ##[group]Getting Git version info
+2026-12-18T06:55:55.7821557Z Working directory is 'D:\a\WeChat-sale\WeChat-sale'
+2026-12-18T06:55:55.8815695Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-18T06:55:56.2169550Z git version 2.56.1.windows.2
+2026-12-18T06:55:56.2219270Z ##[endgroup]
+2026-12-18T06:55:56.2242677Z Temporarily overriding HOME='D:\a\_temp\8a19fd84-831b-465e-a3b9-69949037676d' before making global git config changes
+2026-12-18T06:55:56.2245101Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T06:55:56.2253495Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\WeChat-sale\WeChat-sale
+2026-12-18T06:55:56.2914396Z Deleting the contents of 'D:\a\WeChat-sale\WeChat-sale'
+2026-12-18T06:55:56.2921590Z ##[group]Initializing the repository
+2026-12-18T06:55:56.2933431Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\WeChat-sale\WeChat-sale
+2026-12-18T06:55:56.3758926Z Initialized empty Git repository in D:/a/WeChat-sale/WeChat-sale/.git/
+2026-12-18T06:55:56.3806624Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/yan418290/WeChat-sale
+2026-12-18T06:55:56.4498708Z ##[endgroup]
+2026-12-18T06:55:56.4500141Z ##[group]Disabling automatic garbage collection
+2026-12-18T06:55:56.4508049Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-12-18T06:55:56.4889337Z ##[endgroup]
+2026-12-18T06:55:56.4891800Z ##[group]Setting up auth
+2026-12-18T06:55:56.4902737Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T06:55:56.5305620Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-18T06:55:58.0108290Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T06:55:58.0501362Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-18T06:55:58.6310944Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T06:55:58.6694264Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-18T06:55:59.2424335Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-18T06:55:59.2843621Z ##[endgroup]
+2026-12-18T06:55:59.2844284Z ##[group]Fetching the repository
+2026-12-18T06:55:59.2866405Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6cd19f90e73558e78dd04f6ebf541c0af4603d49:refs/remotes/origin/main
+2026-12-18T06:56:00.8052228Z From https://github.com/yan418290/WeChat-sale
+2026-12-18T06:56:00.8053154Z  * [new ref]         6cd19f90e73558e78dd04f6ebf541c0af4603d49 -> origin/main
+2026-12-18T06:56:00.8095280Z ##[endgroup]
+2026-12-18T06:56:00.8095977Z ##[group]Determining the checkout info
+2026-12-18T06:56:00.8098574Z ##[endgroup]
+2026-12-18T06:56:00.8109451Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-12-18T06:56:00.8639277Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-18T06:56:00.9000298Z ##[group]Checking out the ref
+2026-12-18T06:56:00.9009249Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B main refs/remotes/origin/main
+2026-12-18T06:56:01.6248223Z Switched to a new branch 'main'
+2026-12-18T06:56:01.6312893Z branch 'main' set up to track 'origin/main'.
+2026-12-18T06:56:01.6436546Z ##[endgroup]
+2026-12-18T06:56:01.6958722Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-12-18T06:56:01.7301275Z 6cd19f90e73558e78dd04f6ebf541c0af4603d49
+2026-12-18T06:56:01.8709655Z ##[group]Run actions/setup-python@v5
+2026-12-18T06:56:01.8710028Z with:
+2026-12-18T06:56:01.8710230Z   python-version: 3.11
+2026-12-18T06:56:01.8710476Z   check-latest: false
+2026-12-18T06:56:01.8713631Z   token: ***
+2026-12-18T06:56:01.8714030Z   update-environment: true
+2026-12-18T06:56:01.8714297Z   allow-prereleases: false
+2026-12-18T06:56:01.8714551Z   freethreaded: false
+2026-12-18T06:56:01.8714777Z env:
+2026-12-18T06:56:01.8714957Z   PYTHONIOENCODING: utf-8
+2026-12-18T06:56:01.8715172Z ##[endgroup]
+2026-12-18T06:56:02.0366575Z ##[group]Installed versions
+2026-12-18T06:56:02.0490074Z (node:4520) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T06:56:02.0492790Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T06:56:02.0493894Z Successfully set up CPython (3.11.9)
+2026-12-18T06:56:02.0494719Z ##[endgroup]
+2026-12-18T06:56:02.1109941Z ##[group]Run if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+2026-12-18T06:56:02.1110503Z [36;1mif [ "$GITHUB_REF_TYPE" = "tag" ]; then[0m
+2026-12-18T06:56:02.1110824Z [36;1m  VERSION="${GITHUB_REF_NAME#v}"[0m
+2026-12-18T06:56:02.1111089Z [36;1melse[0m
+2026-12-18T06:56:02.1111313Z [36;1m  VERSION="0.0.0-dev.$(date +%Y%m%d%H%M)"[0m
+2026-12-18T06:56:02.1111586Z [36;1mfi[0m
+2026-12-18T06:56:02.1111801Z [36;1mecho "VERSION=$VERSION" >> "$GITHUB_ENV"[0m
+2026-12-18T06:56:02.1191182Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-18T06:56:02.1191622Z env:
+2026-12-18T06:56:02.1191879Z   PYTHONIOENCODING: utf-8
+2026-12-18T06:56:02.1192230Z   pythonLocation: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.1192693Z   PKG_CONFIG_PATH: C:\hostedtoolcache\windows\Python\3.11.9\x64/lib/pkgconfig
+2026-12-18T06:56:02.1193166Z   Python_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.1194121Z   Python2_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.1194527Z   Python3_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.1194845Z ##[endgroup]
+2026-12-18T06:56:02.3629815Z ##[group]Run choco install innosetup -y --no-progress
+2026-12-18T06:56:02.3630327Z [36;1mchoco install innosetup -y --no-progress[0m
+2026-12-18T06:56:02.4215217Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-18T06:56:02.4215631Z env:
+2026-12-18T06:56:02.4215844Z   PYTHONIOENCODING: utf-8
+2026-12-18T06:56:02.4216198Z   pythonLocation: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.4216707Z   PKG_CONFIG_PATH: C:\hostedtoolcache\windows\Python\3.11.9\x64/lib/pkgconfig
+2026-12-18T06:56:02.4217226Z   Python_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.4217677Z   Python2_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.4218127Z   Python3_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:02.4218500Z   VERSION: 0.0.0-dev.202612180656
+2026-12-18T06:56:02.4218753Z ##[endgroup]
+2026-12-18T06:56:05.5633489Z Chocolatey v2.8.0
+2026-12-18T06:56:05.8222354Z Installing the following packages:
+2026-12-18T06:56:05.8227966Z innosetup
+2026-12-18T06:56:05.8232058Z By installing, you accept licenses for the packages.
+2026-12-18T06:56:08.0400504Z InnoSetup v6.7.1 already installed.
+2026-12-18T06:56:08.0401088Z  Use --force to reinstall, specify a version to install, or try upgrade.
+2026-12-18T06:56:08.0488571Z 
+2026-12-18T06:56:08.0488956Z Chocolatey installed 0/1 packages. 
+2026-12-18T06:56:08.0489539Z  See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+2026-12-18T06:56:08.0492452Z 
+2026-12-18T06:56:08.0495942Z Warnings:
+2026-12-18T06:56:08.0502559Z  - InnoSetup - InnoSetup v6.7.1 already installed.
+2026-12-18T06:56:08.0503165Z  Use --force to reinstall, specify a version to install, or try upgrade.
+2026-12-18T06:56:08.2328705Z ##[group]Run Remove-Item dist, build -Recurse -Force -ErrorAction SilentlyContinue
+2026-12-18T06:56:08.2329406Z [36;1mRemove-Item dist, build -Recurse -Force -ErrorAction SilentlyContinue[0m
+2026-12-18T06:56:08.2329835Z [36;1m$py = (Get-Command python).Source[0m
+2026-12-18T06:56:08.2330248Z [36;1mpowershell -ExecutionPolicy Bypass -File build_exe.ps1 -Python $py[0m
+2026-12-18T06:56:08.2330825Z [36;1m& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAPPVERSION=$env:VERSION installer.iss[0m
+2026-12-18T06:56:08.2403876Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-18T06:56:08.2404230Z env:
+2026-12-18T06:56:08.2404422Z   PYTHONIOENCODING: utf-8
+2026-12-18T06:56:08.2404741Z   pythonLocation: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:08.2405387Z   PKG_CONFIG_PATH: C:\hostedtoolcache\windows\Python\3.11.9\x64/lib/pkgconfig
+2026-12-18T06:56:08.2405834Z   Python_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:08.2406274Z   Python2_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:08.2406676Z   Python3_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:56:08.2407000Z   VERSION: 0.0.0-dev.202612180656
+2026-12-18T06:56:08.2407223Z ##[endgroup]
+2026-12-18T06:56:10.4034285Z 使用解释器：C:\hostedtoolcache\windows\Python\3.11.9\x64\python.exe
+2026-12-18T06:56:20.9824378Z Collecting pyinstaller
+2026-12-18T06:56:21.2952889Z   Downloading pyinstaller-6.22.3-py3-none-win_amd64.whl.metadata (8.5 kB)
+2026-12-18T06:56:21.6498864Z Collecting altgraph (from pyinstaller)
+2026-12-18T06:56:21.6590853Z   Downloading altgraph-0.17.5-py2.py3-none-any.whl.metadata (7.5 kB)
+2026-12-18T06:56:21.7307853Z Collecting packaging>=22.0 (from pyinstaller)
+2026-12-18T06:56:21.8309936Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+2026-12-18T06:56:22.0716015Z Collecting pefile>=2022.5.30 (from pyinstaller)
+2026-12-18T06:56:22.1006459Z   Downloading pefile-2024.8.26-py3-none-any.whl.metadata (1.4 kB)
+2026-12-18T06:56:22.1694969Z Collecting pyinstaller-hooks-contrib>=2026.7 (from pyinstaller)
+2026-12-18T06:56:22.1798199Z   Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl.metadata (16 kB)
+2026-12-18T06:56:22.5180574Z Collecting pywin32-ctypes>=0.2.1 (from pyinstaller)
+2026-12-18T06:56:22.5455691Z   Downloading pywin32_ctypes-0.2.3-py3-none-any.whl.metadata (3.9 kB)
+2026-12-18T06:56:23.0649009Z Collecting setuptools>=42.0.0 (from pyinstaller)
+2026-12-18T06:56:23.1238095Z   Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+2026-12-18T06:56:23.3599268Z Downloading pyinstaller-6.22.3-py3-none-win_amd64.whl (1.5 MB)
+2026-12-18T06:56:23.6242169Z    ---------------------------------------- 1.5/1.5 MB 5.1 MB/s  0:00:00
+2026-12-18T06:56:23.6337609Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+2026-12-18T06:56:23.7068782Z Downloading pefile-2024.8.26-py3-none-any.whl (74 kB)
+2026-12-18T06:56:23.8996390Z Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl (469 kB)
+2026-12-18T06:56:23.9880894Z Downloading pywin32_ctypes-0.2.3-py3-none-any.whl (30 kB)
+2026-12-18T06:56:24.1833204Z Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+2026-12-18T06:56:24.6290021Z    ---------------------------------------- 876.3/876.3 kB 1.4 MB/s  0:00:00
+2026-12-18T06:56:24.6383644Z Downloading altgraph-0.17.5-py2.py3-none-any.whl (21 kB)
+2026-12-18T06:56:26.2056880Z Installing collected packages: altgraph, setuptools, pywin32-ctypes, pefile, packaging, pyinstaller-hooks-contrib, pyinstaller
+2026-12-18T06:56:32.3485841Z 
+2026-12-18T06:56:32.3500261Z Successfully installed altgraph-0.17.5 packaging-26.4 pefile-2024.8.26 pyinstaller-6.22.3 pyinstaller-hooks-contrib-2026.11 pywin32-ctypes-0.2.3 setuptools-84.2.1
+2026-12-18T06:56:36.6650668Z Collecting pywebview
+2026-12-18T06:56:36.8925270Z   Downloading pywebview-6.2.1-py3-none-any.whl.metadata (4.9 kB)
+2026-12-18T06:56:36.9736383Z Collecting pythonnet
+2026-12-18T06:56:36.9867772Z   Downloading pythonnet-3.2.1-cp311.cp312.cp313.cp314.cp315-none-any.whl.metadata (6.5 kB)
+2026-12-18T06:56:37.0412035Z Collecting proxy_tools (from pywebview)
+2026-12-18T06:56:37.0499140Z   Downloading proxy_tools-0.1.0.tar.gz (3.0 kB)
+2026-12-18T06:56:37.0852229Z   Installing build dependencies: started
+2026-12-18T06:56:38.6684735Z   Installing build dependencies: finished with status 'done'
+2026-12-18T06:56:38.6701485Z   Getting requirements to build wheel: started
+2026-12-18T06:56:39.2382306Z   Getting requirements to build wheel: finished with status 'done'
+2026-12-18T06:56:39.2420468Z   Preparing metadata (pyproject.toml): started
+2026-12-18T06:56:39.8118672Z   Preparing metadata (pyproject.toml): finished with status 'done'
+2026-12-18T06:56:39.8484474Z Collecting bottle (from pywebview)
+2026-12-18T06:56:39.8571724Z   Downloading bottle-0.13.5-py2.py3-none-any.whl.metadata (1.6 kB)
+2026-12-18T06:56:39.9068814Z Collecting typing_extensions (from pywebview)
+2026-12-18T06:56:39.9158513Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-12-18T06:56:39.9582865Z Collecting clr_loader<0.4.0,>=0.3.1 (from pythonnet)
+2026-12-18T06:56:39.9681128Z   Downloading clr_loader-0.3.1-py3-none-any.whl.metadata (1.4 kB)
+2026-12-18T06:56:40.1313821Z Collecting cffi>=1.17 (from clr_loader<0.4.0,>=0.3.1->pythonnet)
+2026-12-18T06:56:40.1406982Z   Downloading cffi-2.1.1-cp311-cp311-win_amd64.whl.metadata (2.6 kB)
+2026-12-18T06:56:40.1840127Z Collecting pycparser (from cffi>=1.17->clr_loader<0.4.0,>=0.3.1->pythonnet)
+2026-12-18T06:56:40.1929821Z   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+2026-12-18T06:56:40.2190809Z Downloading pywebview-6.2.1-py3-none-any.whl (525 kB)
+2026-12-18T06:56:40.2962724Z    ---------------------------------------- 525.5/525.5 kB 8.5 MB/s  0:00:00
+2026-12-18T06:56:40.3061285Z Downloading pythonnet-3.2.1-cp311.cp312.cp313.cp314.cp315-none-any.whl (222 kB)
+2026-12-18T06:56:40.3376389Z Downloading clr_loader-0.3.1-py3-none-any.whl (55 kB)
+2026-12-18T06:56:40.3654598Z Downloading cffi-2.1.1-cp311-cp311-win_amd64.whl (185 kB)
+2026-12-18T06:56:40.3957103Z Downloading bottle-0.13.5-py2.py3-none-any.whl (104 kB)
+2026-12-18T06:56:40.4221502Z Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+2026-12-18T06:56:40.4437515Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-12-18T06:56:40.4974804Z Building wheels for collected packages: proxy_tools
+2026-12-18T06:56:40.5002048Z   Building wheel for proxy_tools (pyproject.toml): started
+2026-12-18T06:56:40.8429954Z   Building wheel for proxy_tools (pyproject.toml): finished with status 'done'
+2026-12-18T06:56:40.8452269Z   Created wheel for proxy_tools: filename=proxy_tools-0.1.0-py3-none-any.whl size=2944 sha256=3a47719d95eeb5a8a786d20e4954e3dea98be1c20190391352710dff047299be
+2026-12-18T06:56:40.8453743Z   Stored in directory: c:\users\runneradmin\appdata\local\pip\cache\wheels\2b\5f\96\7e96e7cbf06e426e168a6891a6ca2226787cc79fc816830dd4
+2026-12-18T06:56:40.8481542Z Successfully built proxy_tools
+2026-12-18T06:56:40.8857163Z Installing collected packages: proxy_tools, bottle, typing_extensions, pycparser, cffi, clr_loader, pythonnet, pywebview
+2026-12-18T06:56:41.6085145Z 
+2026-12-18T06:56:41.6098840Z Successfully installed bottle-0.13.5 cffi-2.1.1 clr_loader-0.3.1 proxy_tools-0.1.0 pycparser-3.12 pythonnet-3.2.1 pywebview-6.2.1 typing_extensions-4.16.0
+2026-12-18T06:56:41.8132481Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\__pycache__ already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:41.8136029Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\bin already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:43.5928687Z Collecting httpx
+2026-12-18T06:56:43.8125318Z   Downloading httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+2026-12-18T06:56:43.8681527Z Collecting anytree
+2026-12-18T06:56:43.8771863Z   Downloading anytree-2.13.0-py3-none-any.whl.metadata (8.0 kB)
+2026-12-18T06:56:43.9507018Z Collecting anyio (from httpx)
+2026-12-18T06:56:43.9591348Z   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+2026-12-18T06:56:44.0225027Z Collecting certifi (from httpx)
+2026-12-18T06:56:44.0308431Z   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+2026-12-18T06:56:44.0884892Z Collecting httpcore==1.* (from httpx)
+2026-12-18T06:56:44.0968954Z   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+2026-12-18T06:56:44.1614499Z Collecting idna (from httpx)
+2026-12-18T06:56:44.1692065Z   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+2026-12-18T06:56:44.2182296Z Collecting h11>=0.16 (from httpcore==1.*->httpx)
+2026-12-18T06:56:44.2267064Z   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+2026-12-18T06:56:44.2567489Z Collecting typing_extensions>=4.16.0 (from anyio->httpx)
+2026-12-18T06:56:44.2592841Z   Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-12-18T06:56:44.2723582Z Downloading httpx-0.29.0-py3-none-any.whl (73 kB)
+2026-12-18T06:56:44.3126815Z Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+2026-12-18T06:56:44.3495325Z Downloading anytree-2.13.0-py3-none-any.whl (45 kB)
+2026-12-18T06:56:44.3763783Z Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+2026-12-18T06:56:44.4032399Z Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+2026-12-18T06:56:44.4314779Z Downloading idna-3.22-py3-none-any.whl (70 kB)
+2026-12-18T06:56:44.4532330Z Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-12-18T06:56:44.4615656Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+2026-12-18T06:56:44.5770302Z Installing collected packages: typing_extensions, idna, h11, certifi, anytree, httpcore, anyio, httpx
+2026-12-18T06:56:45.5558370Z 
+2026-12-18T06:56:45.5571612Z Successfully installed anyio-4.16.0 anytree-2.13.0 certifi-2026.11.20 h11-0.16.0 httpcore-1.0.9 httpx-0.29.0 idna-3.22 typing_extensions-4.16.0
+2026-12-18T06:56:45.8222356Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\typing_extensions-4.16.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:45.8225325Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\typing_extensions.py already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:45.8228645Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\__pycache__ already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:45.8232915Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\bin already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:47.4420648Z Collecting uiautomation
+2026-12-18T06:56:47.6621660Z   Downloading uiautomation-2.0.29-py3-none-any.whl.metadata (919 bytes)
+2026-12-18T06:56:47.7721322Z Collecting wxauto4
+2026-12-18T06:56:47.8504202Z   Downloading wxauto4-41.1.7-cp311-cp311-win_amd64.whl.metadata (1.3 kB)
+2026-12-18T06:56:47.9492688Z Collecting pywin32
+2026-12-18T06:56:47.9595968Z   Downloading pywin32-312-cp311-cp311-win_amd64.whl.metadata (11 kB)
+2026-12-18T06:56:48.0319483Z Collecting comtypes>=1.2.1 (from uiautomation)
+2026-12-18T06:56:48.0403232Z   Downloading comtypes-1.5.0-py3-none-any.whl.metadata (7.6 kB)
+2026-12-18T06:56:48.0964049Z Collecting colorama (from wxauto4)
+2026-12-18T06:56:48.1060075Z   Downloading colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+2026-12-18T06:56:48.1446775Z Collecting httpx (from wxauto4)
+2026-12-18T06:56:48.1471440Z   Using cached httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+2026-12-18T06:56:48.3846295Z Collecting pillow (from wxauto4)
+2026-12-18T06:56:48.3941823Z   Downloading pillow-13.0.0-cp311-cp311-win_amd64.whl.metadata (9.3 kB)
+2026-12-18T06:56:48.4991247Z Collecting psutil (from wxauto4)
+2026-12-18T06:56:48.5083020Z   Downloading psutil-7.2.2-cp37-abi3-win_amd64.whl.metadata (22 kB)
+2026-12-18T06:56:48.5687347Z Collecting pyperclip (from wxauto4)
+2026-12-18T06:56:48.5781734Z   Downloading pyperclip-1.11.0-py3-none-any.whl.metadata (2.4 kB)
+2026-12-18T06:56:48.6239941Z Collecting tenacity (from wxauto4)
+2026-12-18T06:56:48.6320244Z   Downloading tenacity-9.2.1-py3-none-any.whl.metadata (1.4 kB)
+2026-12-18T06:56:48.6687365Z Collecting anyio (from httpx->wxauto4)
+2026-12-18T06:56:48.6712832Z   Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+2026-12-18T06:56:48.6861090Z Collecting certifi (from httpx->wxauto4)
+2026-12-18T06:56:48.6885698Z   Using cached certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+2026-12-18T06:56:48.6994459Z Collecting httpcore==1.* (from httpx->wxauto4)
+2026-12-18T06:56:48.7018425Z   Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+2026-12-18T06:56:48.7131765Z Collecting idna (from httpx->wxauto4)
+2026-12-18T06:56:48.7155852Z   Using cached idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+2026-12-18T06:56:48.7229260Z Collecting h11>=0.16 (from httpcore==1.*->httpx->wxauto4)
+2026-12-18T06:56:48.7253325Z   Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+2026-12-18T06:56:48.7390111Z Collecting typing_extensions>=4.16.0 (from anyio->httpx->wxauto4)
+2026-12-18T06:56:48.7415132Z   Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-12-18T06:56:48.7548609Z Downloading uiautomation-2.0.29-py3-none-any.whl (198 kB)
+2026-12-18T06:56:48.8785036Z Downloading wxauto4-41.1.7-cp311-cp311-win_amd64.whl (2.9 MB)
+2026-12-18T06:56:49.1429228Z    ---------------------------------------- 2.9/2.9 MB 11.1 MB/s  0:00:00
+2026-12-18T06:56:49.1524974Z Downloading pywin32-312-cp311-cp311-win_amd64.whl (6.9 MB)
+2026-12-18T06:56:49.3001967Z    ---------------------------------------- 6.9/6.9 MB 47.3 MB/s  0:00:00
+2026-12-18T06:56:49.3082693Z Downloading comtypes-1.5.0-py3-none-any.whl (325 kB)
+2026-12-18T06:56:49.3382855Z Downloading colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+2026-12-18T06:56:49.3560808Z Using cached httpx-0.29.0-py3-none-any.whl (73 kB)
+2026-12-18T06:56:49.3583109Z Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+2026-12-18T06:56:49.3606082Z Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+2026-12-18T06:56:49.3628657Z Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+2026-12-18T06:56:49.3651852Z Using cached idna-3.22-py3-none-any.whl (70 kB)
+2026-12-18T06:56:49.3674343Z Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-12-18T06:56:49.3697786Z Using cached certifi-2026.11.20-py3-none-any.whl (127 kB)
+2026-12-18T06:56:49.3776015Z Downloading pillow-13.0.0-cp311-cp311-win_amd64.whl (7.3 MB)
+2026-12-18T06:56:49.4637073Z    ---------------------------------------- 7.3/7.3 MB 74.6 MB/s  0:00:00
+2026-12-18T06:56:49.4717425Z Downloading psutil-7.2.2-cp37-abi3-win_amd64.whl (137 kB)
+2026-12-18T06:56:49.4945758Z Downloading pyperclip-1.11.0-py3-none-any.whl (11 kB)
+2026-12-18T06:56:49.5213060Z Downloading tenacity-9.2.1-py3-none-any.whl (32 kB)
+2026-12-18T06:56:49.6753712Z Installing collected packages: pyperclip, typing_extensions, tenacity, pywin32, psutil, pillow, idna, h11, comtypes, colorama, certifi, uiautomation, httpcore, anyio, httpx, wxauto4
+2026-12-18T06:56:55.1812257Z 
+2026-12-18T06:56:55.1830070Z Successfully installed anyio-4.16.0 certifi-2026.11.20 colorama-0.4.6 comtypes-1.5.0 h11-0.16.0 httpcore-1.0.9 httpx-0.29.0 idna-3.22 pillow-13.0.0 psutil-7.2.2 pyperclip-1.11.0 pywin32-312 tenacity-9.2.1 typing_extensions-4.16.0 uiautomation-2.0.29 wxauto4-41.1.7
+2026-12-18T06:56:55.2133637Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\anyio already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.2137078Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\anyio-4.16.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.2139728Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\certifi already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.2142742Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\certifi-2026.11.20.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4815968Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\h11 already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4818597Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\h11-0.16.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4821647Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\httpcore already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4824766Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\httpcore-1.0.9.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4827574Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\httpx already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4830745Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\httpx-0.29.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4833860Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\idna already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.4836763Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\idna-3.22.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.9362657Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\typing_extensions-4.16.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:55.9365370Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\typing_extensions.py already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:56.6235810Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\__pycache__ already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:56.6239712Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\bin already exists. Specify --upgrade to force replacement.
+2026-12-18T06:56:58.3504477Z Collecting rapidocr_onnxruntime
+2026-12-18T06:56:58.5641268Z   Downloading rapidocr_onnxruntime-1.4.4-py3-none-any.whl.metadata (1.3 kB)
+2026-12-18T06:56:58.7404971Z Collecting onnxruntime
+2026-12-18T06:56:58.7514843Z   Downloading onnxruntime-1.32.0-cp311-cp311-win_amd64.whl.metadata (6.1 kB)
+2026-12-18T06:56:58.8224253Z Collecting pyclipper>=1.2.0 (from rapidocr_onnxruntime)
+2026-12-18T06:56:58.8320809Z   Downloading pyclipper-1.4.0-cp311-cp311-win_amd64.whl.metadata (8.8 kB)
+2026-12-18T06:56:58.9511664Z Collecting opencv-python>=4.5.1.48 (from rapidocr_onnxruntime)
+2026-12-18T06:56:58.9614935Z   Downloading opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl.metadata (21 kB)
+2026-12-18T06:56:59.2647591Z Collecting numpy<3.0.0,>=1.19.5 (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.2772541Z   Downloading numpy-2.4.6-cp311-cp311-win_amd64.whl.metadata (6.6 kB)
+2026-12-18T06:56:59.3216877Z Collecting six>=1.15.0 (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.3312872Z   Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+2026-12-18T06:56:59.4666193Z Collecting Shapely!=2.0.4,>=1.7.1 (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.4771228Z   Downloading shapely-2.2.0-cp311-cp311-win_amd64.whl.metadata (6.8 kB)
+2026-12-18T06:56:59.5541668Z Collecting PyYAML (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.5650527Z   Downloading pyyaml-6.0.5-cp311-cp311-win_amd64.whl.metadata (2.4 kB)
+2026-12-18T06:56:59.7599324Z Collecting Pillow (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.7627527Z   Using cached pillow-13.0.0-cp311-cp311-win_amd64.whl.metadata (9.3 kB)
+2026-12-18T06:56:59.8173943Z Collecting tqdm (from rapidocr_onnxruntime)
+2026-12-18T06:56:59.8261182Z   Downloading tqdm-4.70.2-py3-none-any.whl.metadata (57 kB)
+2026-12-18T06:56:59.8840881Z Collecting flatbuffers (from onnxruntime)
+2026-12-18T06:56:59.8921386Z   Downloading flatbuffers-26.12.11-py3-none-any.whl.metadata (937 bytes)
+2026-12-18T06:56:59.9227921Z Collecting packaging (from onnxruntime)
+2026-12-18T06:56:59.9262702Z   Using cached packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+2026-12-18T06:57:00.1246491Z Collecting protobuf>=4.25.8 (from onnxruntime)
+2026-12-18T06:57:00.1331069Z   Downloading protobuf-7.37.0-cp310-abi3-win_amd64.whl.metadata (587 bytes)
+2026-12-18T06:57:00.1659006Z Collecting colorama (from tqdm->rapidocr_onnxruntime)
+2026-12-18T06:57:00.1683482Z   Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+2026-12-18T06:57:00.1809212Z Downloading rapidocr_onnxruntime-1.4.4-py3-none-any.whl (14.9 MB)
+2026-12-18T06:57:00.2849036Z    ---------------------------------------- 14.9/14.9 MB 155.9 MB/s  0:00:00
+2026-12-18T06:57:00.2996526Z Downloading numpy-2.4.6-cp311-cp311-win_amd64.whl (12.6 MB)
+2026-12-18T06:57:00.4058154Z    ---------------------------------------- 12.6/12.6 MB 113.3 MB/s  0:00:00
+2026-12-18T06:57:00.4206515Z Downloading onnxruntime-1.32.0-cp311-cp311-win_amd64.whl (16.7 MB)
+2026-12-18T06:57:00.8051938Z    ---------------------------------------- 16.7/16.7 MB 42.1 MB/s  0:00:00
+2026-12-18T06:57:00.8970581Z Downloading opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl (48.0 MB)
+2026-12-18T06:57:01.7725442Z    ---------------------------------------- 48.0/48.0 MB 55.5 MB/s  0:00:00
+2026-12-18T06:57:01.7810039Z Downloading protobuf-7.37.0-cp310-abi3-win_amd64.whl (473 kB)
+2026-12-18T06:57:01.8116100Z Downloading pyclipper-1.4.0-cp311-cp311-win_amd64.whl (104 kB)
+2026-12-18T06:57:01.8346536Z Downloading shapely-2.2.0-cp311-cp311-win_amd64.whl (1.8 MB)
+2026-12-18T06:57:01.8748012Z    ---------------------------------------- 1.8/1.8 MB 49.5 MB/s  0:00:00
+2026-12-18T06:57:01.8826966Z Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+2026-12-18T06:57:01.9054188Z Downloading flatbuffers-26.12.11-py3-none-any.whl (30 kB)
+2026-12-18T06:57:02.1199276Z Using cached packaging-26.4-py3-none-any.whl (140 kB)
+2026-12-18T06:57:02.1223566Z Using cached pillow-13.0.0-cp311-cp311-win_amd64.whl (7.3 MB)
+2026-12-18T06:57:02.1385856Z Downloading pyyaml-6.0.5-cp311-cp311-win_amd64.whl (162 kB)
+2026-12-18T06:57:02.1618769Z Downloading tqdm-4.70.2-py3-none-any.whl (80 kB)
+2026-12-18T06:57:02.1791206Z Using cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+2026-12-18T06:57:02.4127287Z Installing collected packages: flatbuffers, six, PyYAML, pyclipper, protobuf, Pillow, packaging, numpy, colorama, tqdm, Shapely, opencv-python, onnxruntime, rapidocr_onnxruntime
+2026-12-18T06:57:10.6172647Z 
+2026-12-18T06:57:10.6189464Z Successfully installed Pillow-13.0.0 PyYAML-6.0.5 Shapely-2.2.0 colorama-0.4.6 flatbuffers-26.12.11 numpy-2.4.6 onnxruntime-1.32.0 opencv-python-5.1.0.95 packaging-26.4 protobuf-7.37.0 pyclipper-1.4.0 rapidocr_onnxruntime-1.4.4 six-1.17.0 tqdm-4.70.2
+2026-12-18T06:57:10.6196140Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\colorama already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:10.6199325Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\colorama-0.4.6.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:12.6770649Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\packaging already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:12.6773454Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\packaging-26.4.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:12.6776106Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PIL already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:12.6779566Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\pillow-13.0.0.dist-info already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:13.0323915Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\__pycache__ already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:13.0327589Z WARNING: Target directory D:\a\WeChat-sale\WeChat-sale\.build\pylibs\bin already exists. Specify --upgrade to force replacement.
+2026-12-18T06:57:13.7558260Z 165 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+2026-12-18T06:57:13.7558742Z 165 INFO: Python: 3.11.9
+2026-12-18T06:57:13.7642862Z 172 INFO: Platform: Windows-10-10.0.26100-SP0
+2026-12-18T06:57:13.7643431Z 172 INFO: Python environment: C:\hostedtoolcache\windows\Python\3.11.9\x64
+2026-12-18T06:57:13.7649670Z 174 INFO: wrote D:\a\WeChat-sale\WeChat-sale\黑虎AI签单王.spec
+2026-12-18T06:57:13.7675523Z 176 INFO: Removing temporary files and cleaning cache in C:\Users\runneradmin\AppData\Local\pyinstaller
+2026-12-18T06:57:14.1553173Z 228 WARNING: Failed to collect submodules for 'webview.platforms.android' because importing 'webview.platforms.android' raised: ModuleNotFoundError: No module named 'android'
+2026-12-18T06:57:15.1216494Z 83 WARNING: Failed to collect submodules for 'wxauto4' because importing 'wxauto4' raised: ModuleNotFoundError: No module named 'win32gui'
+2026-12-18T06:57:16.0808009Z 110 INFO: Could not import comtypes.gen, trying to create it.
+2026-12-18T06:57:16.0810729Z 112 INFO: Created comtypes.gen directory: 'D:\a\WeChat-sale\WeChat-sale\.build\pylibs\comtypes\gen'
+2026-12-18T06:57:16.0812171Z 112 INFO: Writing __init__.py file: 'D:\a\WeChat-sale\WeChat-sale\.build\pylibs\comtypes\gen\__init__.py'
+2026-12-18T06:57:16.0824445Z 112 INFO: Using writeable comtypes cache directory: 'D:\a\WeChat-sale\WeChat-sale\.build\pylibs\comtypes\gen'
+2026-12-18T06:57:17.4835128Z 324 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+2026-12-18T06:57:17.7030400Z 4111 INFO: Module search paths (PYTHONPATH):
+2026-12-18T06:57:17.7031126Z ['D:\\a\\WeChat-sale\\WeChat-sale',
+2026-12-18T06:57:17.7031728Z  'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs',
+2026-12-18T06:57:17.7032535Z  'C:\\hostedtoolcache\\windows\\Python\\3.11.9\\x64\\python311.zip',
+2026-12-18T06:57:17.7033346Z  'C:\\hostedtoolcache\\windows\\Python\\3.11.9\\x64\\DLLs',
+2026-12-18T06:57:17.7034128Z  'C:\\hostedtoolcache\\windows\\Python\\3.11.9\\x64\\Lib',
+2026-12-18T06:57:17.7034771Z  'C:\\hostedtoolcache\\windows\\Python\\3.11.9\\x64',
+2026-12-18T06:57:17.7035299Z  'C:\\hostedtoolcache\\windows\\Python\\3.11.9\\x64\\Lib\\site-packages',
+2026-12-18T06:57:17.7035795Z  'D:\\a\\WeChat-sale\\WeChat-sale']
+2026-12-18T06:57:18.0234157Z 4432 INFO: Appending 'binaries' from .spec
+2026-12-18T06:57:18.0246343Z 4434 INFO: Appending 'datas' from .spec
+2026-12-18T06:57:18.0608446Z 4470 INFO: checking Analysis
+2026-12-18T06:57:18.0610122Z 4470 INFO: Building Analysis because Analysis-00.toc is non existent
+2026-12-18T06:57:18.0611655Z 4470 INFO: Looking for Python shared library...
+2026-12-18T06:57:18.0612936Z 4470 INFO: Using Python shared library: C:\hostedtoolcache\windows\Python\3.11.9\x64\python311.dll
+2026-12-18T06:57:18.0613885Z 4470 INFO: Running Analysis Analysis-00.toc
+2026-12-18T06:57:18.0614452Z 4470 INFO: Target bytecode optimization level: 0
+2026-12-18T06:57:18.0615011Z 4470 INFO: Initializing module dependency graph...
+2026-12-18T06:57:18.0647877Z 4474 INFO: Initializing module graph hook caches...
+2026-12-18T06:57:18.0804508Z 4490 INFO: Analyzing modules for base_library.zip ...
+2026-12-18T06:57:18.7193911Z 5128 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:19.1292714Z 5537 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:20.4798709Z 6888 INFO: Processing standard module hook 'hook-math.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:20.6021753Z 7011 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:23.1500712Z 9559 INFO: Caching module dependency graph...
+2026-12-18T06:57:23.1873853Z 9596 INFO: Analyzing D:\a\WeChat-sale\WeChat-sale\launcher.py
+2026-12-18T06:57:23.5627307Z 9972 INFO: Processing standard module hook 'hook-webbrowser.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:23.6533461Z 10062 INFO: Processing standard module hook 'hook-webview.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\webview\\__pyinstaller'
+2026-12-18T06:57:23.7262891Z 10135 INFO: Processing standard module hook 'hook-platform.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:24.2644269Z 10673 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:24.3376145Z 10746 INFO: Processing standard module hook 'hook-xml.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:24.5928728Z 11001 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:25.0079601Z 11417 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:25.0087504Z 11418 INFO: SetuptoolsInfo: initializing cached setuptools info...
+2026-12-18T06:57:25.7329487Z 12141 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:25.8529544Z 12260 INFO: Processing standard module hook 'hook-clr.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\pythonnet\\_pyinstaller'
+2026-12-18T06:57:25.8691387Z 12278 INFO: Processing standard module hook 'hook-clr_loader.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\_pyinstaller_hooks_contrib\\stdhooks'
+2026-12-18T06:57:25.9584202Z 12367 INFO: Processing standard module hook 'hook-pycparser.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\_pyinstaller_hooks_contrib\\stdhooks'
+2026-12-18T06:57:26.1453891Z 12554 INFO: Processing standard module hook 'hook-setuptools.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.1556283Z 12564 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.1558674Z 12564 INFO: Processing pre-find-module-path hook 'hook-distutils.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_find_module_path'
+2026-12-18T06:57:26.4138641Z 12822 INFO: Processing standard module hook 'hook-distutils.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.4573532Z 12866 INFO: Processing standard module hook 'hook-distutils.util.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.5114757Z 12919 INFO: Processing standard module hook 'hook-sysconfig.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.5438691Z 12953 INFO: Processing standard module hook 'hook-_osx_support.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.5727403Z 12982 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.8286246Z 13237 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.8288801Z 13237 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+2026-12-18T06:57:26.8382729Z 13247 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:26.8394146Z 13247 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.8462149Z 13255 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.8464572Z 13255 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+2026-12-18T06:57:26.9300588Z 13338 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:26.9302792Z 13338 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+2026-12-18T06:57:27.3543745Z 13762 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:27.3546548Z 13762 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+2026-12-18T06:57:27.9228409Z 14331 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks\\pre_safe_import_module'
+2026-12-18T06:57:27.9230590Z 14331 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+2026-12-18T06:57:28.4632821Z 14871 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:28.8748444Z 15282 INFO: Processing standard module hook 'hook-numpy.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:29.2984725Z 15706 INFO: Processing standard module hook 'hook-difflib.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:29.9935218Z 16402 INFO: Processing standard module hook 'hook-psutil.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\_pyinstaller_hooks_contrib\\stdhooks'
+2026-12-18T06:57:31.4396468Z 17848 INFO: Processing standard module hook 'hook-comtypes.client.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\_pyinstaller_hooks_contrib\\stdhooks'
+2026-12-18T06:57:31.7157986Z 18123 INFO: Processing standard module hook 'hook-PIL.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:31.8565038Z 18264 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:32.2497831Z 18657 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\PyInstaller\\hooks'
+2026-12-18T06:57:32.5744420Z 18983 INFO: Processing standard module hook 'hook-pythoncom.py' from 'D:\\a\\WeChat-sale\\WeChat-sale\\.build\\pylibs\\_pyinstaller_hooks_contrib\\stdhooks'
+2026-12-18T06:57:32.6300174Z Traceback (most recent call last):
+2026-12-18T06:57:32.6309323Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\utils\hooks\__init__.py", line 289, in get_module_attribute
+2026-12-18T06:57:32.6310088Z     return _get_module_attribute(module_name, attr_name)
+2026-12-18T06:57:32.6310421Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6311082Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\isolated\_parent.py", line 435, in wrapped
+2026-12-18T06:57:32.6312003Z     return call(function, *args, **kwargs)
+2026-12-18T06:57:32.6312449Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6312971Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\isolated\_parent.py", line 404, in call
+2026-12-18T06:57:32.6313495Z     return isolated.call(function, *args, **kwargs)
+2026-12-18T06:57:32.6315186Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6315815Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\isolated\_parent.py", line 334, in call
+2026-12-18T06:57:32.6316711Z     raise RuntimeError(f"Child process call to {function.__name__}() failed with:\n" + output)
+2026-12-18T06:57:32.6317484Z RuntimeError: Child process call to _get_module_attribute() failed with:
+2026-12-18T06:57:32.6318160Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\isolated\_child.py", line 63, in run_next_command
+2026-12-18T06:57:32.6318899Z     output = function(*args, **kwargs)
+2026-12-18T06:57:32.6319283Z              ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6319847Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\utils\hooks\__init__.py", line 284, in _get_module_attribute
+2026-12-18T06:57:32.6320632Z     module = importlib.import_module(module_name)
+2026-12-18T06:57:32.6320929Z              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6321433Z   File "C:\hostedtoolcache\windows\Python\3.11.9\x64\Lib\importlib\__init__.py", line 126, in import_module
+2026-12-18T06:57:32.6321978Z     return _bootstrap._gcd_import(name[level:], package, level)
+2026-12-18T06:57:32.6322324Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6322965Z   File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+2026-12-18T06:57:32.6323579Z   File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+2026-12-18T06:57:32.6324062Z   File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+2026-12-18T06:57:32.6324541Z   File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+2026-12-18T06:57:32.6324999Z   File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+2026-12-18T06:57:32.6325498Z   File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+2026-12-18T06:57:32.6326028Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\pythoncom.py", line 4, in <module>
+2026-12-18T06:57:32.6326646Z     import pywintypes
+2026-12-18T06:57:32.6327072Z ModuleNotFoundError: No module named 'pywintypes'
+2026-12-18T06:57:32.6327315Z 
+2026-12-18T06:57:32.6327504Z The above exception was the direct cause of the following exception:
+2026-12-18T06:57:32.6327888Z 
+2026-12-18T06:57:32.6327986Z Traceback (most recent call last):
+2026-12-18T06:57:32.6328342Z   File "<frozen runpy>", line 198, in _run_module_as_main
+2026-12-18T06:57:32.6328688Z   File "<frozen runpy>", line 88, in _run_code
+2026-12-18T06:57:32.6329463Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\__main__.py", line 321, in <module>
+2026-12-18T06:57:32.6329916Z     run()
+2026-12-18T06:57:32.6330291Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\__main__.py", line 215, in run
+2026-12-18T06:57:32.6330758Z     run_build(pyi_config, spec_file, **vars(args))
+2026-12-18T06:57:32.6331255Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\__main__.py", line 70, in run_build
+2026-12-18T06:57:32.6332123Z     PyInstaller.building.build_main.main(pyi_config, spec_file, **kwargs)
+2026-12-18T06:57:32.6332935Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\building\build_main.py", line 1275, in main
+2026-12-18T06:57:32.6333470Z     build(specfile, distpath, workpath, clean_build)
+2026-12-18T06:57:32.6334279Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\building\build_main.py", line 1213, in build
+2026-12-18T06:57:32.6334859Z     exec(code, spec_namespace)
+2026-12-18T06:57:32.6335509Z   File "D:\a\WeChat-sale\WeChat-sale\黑虎AI签单王.spec", line 27, in <module>
+2026-12-18T06:57:32.6335863Z     a = Analysis(
+2026-12-18T06:57:32.6336061Z         ^^^^^^^^^
+2026-12-18T06:57:32.6336504Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\building\build_main.py", line 584, in __init__
+2026-12-18T06:57:32.6337304Z     self.__postinit__()
+2026-12-18T06:57:32.6338306Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\building\datastruct.py", line 184, in __postinit__
+2026-12-18T06:57:32.6338863Z     self.assemble()
+2026-12-18T06:57:32.6339317Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\building\build_main.py", line 716, in assemble
+2026-12-18T06:57:32.6340442Z     program_scripts.append(self.graph.add_script(script))
+2026-12-18T06:57:32.6340885Z                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6341411Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 283, in add_script
+2026-12-18T06:57:32.6341950Z     self._top_script_node = super().add_script(pathname)
+2026-12-18T06:57:32.6342267Z                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6342831Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1194, in add_script
+2026-12-18T06:57:32.6343892Z     self._process_imports(n)
+2026-12-18T06:57:32.6344548Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6349106Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6349644Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6350230Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 477, in _safe_import_hook
+2026-12-18T06:57:32.6351983Z     ret_modules = super()._safe_import_hook(
+2026-12-18T06:57:32.6352492Z                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6353226Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2103, in _safe_import_hook
+2026-12-18T06:57:32.6356168Z     target_modules = self.import_hook(
+2026-12-18T06:57:32.6356630Z                      ^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6357204Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1279, in import_hook
+2026-12-18T06:57:32.6359258Z     submodule = self._safe_import_module(head, mname, submodule)
+2026-12-18T06:57:32.6359983Z                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6360577Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 539, in _safe_import_module
+2026-12-18T06:57:32.6362682Z     return super()._safe_import_module(module_basename, module_name, parent_package)
+2026-12-18T06:57:32.6363580Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6364791Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1826, in _safe_import_module
+2026-12-18T06:57:32.6367526Z     self._process_imports(n)
+2026-12-18T06:57:32.6368561Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6372801Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6373379Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6373963Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 477, in _safe_import_hook
+2026-12-18T06:57:32.6375561Z     ret_modules = super()._safe_import_hook(
+2026-12-18T06:57:32.6376024Z                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6376856Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2103, in _safe_import_hook
+2026-12-18T06:57:32.6379725Z     target_modules = self.import_hook(
+2026-12-18T06:57:32.6380425Z                      ^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6381202Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1266, in import_hook
+2026-12-18T06:57:32.6383348Z     target_package, target_module_partname = self._find_head_package(
+2026-12-18T06:57:32.6384059Z                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6384711Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1445, in _find_head_package
+2026-12-18T06:57:32.6386668Z     target_package = self._safe_import_module(
+2026-12-18T06:57:32.6387074Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6387851Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 539, in _safe_import_module
+2026-12-18T06:57:32.6389809Z     return super()._safe_import_module(module_basename, module_name, parent_package)
+2026-12-18T06:57:32.6390581Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6391241Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1826, in _safe_import_module
+2026-12-18T06:57:32.6393638Z     self._process_imports(n)
+2026-12-18T06:57:32.6394383Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6398407Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6398937Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6399517Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 477, in _safe_import_hook
+2026-12-18T06:57:32.6401064Z     ret_modules = super()._safe_import_hook(
+2026-12-18T06:57:32.6401517Z                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6402360Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2103, in _safe_import_hook
+2026-12-18T06:57:32.6405247Z     target_modules = self.import_hook(
+2026-12-18T06:57:32.6405701Z                      ^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6406368Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1266, in import_hook
+2026-12-18T06:57:32.6408863Z     target_package, target_module_partname = self._find_head_package(
+2026-12-18T06:57:32.6409407Z                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6410060Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1445, in _find_head_package
+2026-12-18T06:57:32.6411987Z     target_package = self._safe_import_module(
+2026-12-18T06:57:32.6412917Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6413982Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 539, in _safe_import_module
+2026-12-18T06:57:32.6415250Z     return super()._safe_import_module(module_basename, module_name, parent_package)
+2026-12-18T06:57:32.6416085Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6417351Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1826, in _safe_import_module
+2026-12-18T06:57:32.6420650Z     self._process_imports(n)
+2026-12-18T06:57:32.6421402Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6425520Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6426188Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6426777Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 477, in _safe_import_hook
+2026-12-18T06:57:32.6428439Z     ret_modules = super()._safe_import_hook(
+2026-12-18T06:57:32.6428921Z                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6429629Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2103, in _safe_import_hook
+2026-12-18T06:57:32.6432567Z     target_modules = self.import_hook(
+2026-12-18T06:57:32.6433008Z                      ^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6433780Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1266, in import_hook
+2026-12-18T06:57:32.6435766Z     target_package, target_module_partname = self._find_head_package(
+2026-12-18T06:57:32.6436298Z                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6436926Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1445, in _find_head_package
+2026-12-18T06:57:32.6438877Z     target_package = self._safe_import_module(
+2026-12-18T06:57:32.6439359Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6439922Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 539, in _safe_import_module
+2026-12-18T06:57:32.6441921Z     return super()._safe_import_module(module_basename, module_name, parent_package)
+2026-12-18T06:57:32.6443195Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6444417Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1826, in _safe_import_module
+2026-12-18T06:57:32.6447765Z     self._process_imports(n)
+2026-12-18T06:57:32.6448725Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6452522Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6453048Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6453631Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 477, in _safe_import_hook
+2026-12-18T06:57:32.6455475Z     ret_modules = super()._safe_import_hook(
+2026-12-18T06:57:32.6456045Z                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6456803Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2103, in _safe_import_hook
+2026-12-18T06:57:32.6459715Z     target_modules = self.import_hook(
+2026-12-18T06:57:32.6460141Z                      ^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6460965Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1266, in import_hook
+2026-12-18T06:57:32.6463141Z     target_package, target_module_partname = self._find_head_package(
+2026-12-18T06:57:32.6463670Z                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6464311Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1445, in _find_head_package
+2026-12-18T06:57:32.6466237Z     target_package = self._safe_import_module(
+2026-12-18T06:57:32.6466715Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6467445Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 539, in _safe_import_module
+2026-12-18T06:57:32.6469125Z     return super()._safe_import_module(module_basename, module_name, parent_package)
+2026-12-18T06:57:32.6469920Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6470928Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 1826, in _safe_import_module
+2026-12-18T06:57:32.6473285Z     self._process_imports(n)
+2026-12-18T06:57:32.6474453Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\lib\modulegraph\modulegraph.py", line 2686, in _process_imports
+2026-12-18T06:57:32.6478399Z     target_modules = self._safe_import_hook(*import_info, **kwargs)
+2026-12-18T06:57:32.6479019Z                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6479784Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 385, in _safe_import_hook
+2026-12-18T06:57:32.6481403Z     excluded_imports = self._find_all_excluded_imports(source_module.identifier)
+2026-12-18T06:57:32.6482406Z                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6483183Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\analysis.py", line 373, in _find_all_excluded_imports
+2026-12-18T06:57:32.6483890Z     excluded_imports.update(module_hook.excludedimports)
+2026-12-18T06:57:32.6484292Z                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6485047Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\imphook.py", line 343, in __getattr__
+2026-12-18T06:57:32.6486741Z     self._load_hook_module()
+2026-12-18T06:57:32.6487294Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\depend\imphook.py", line 422, in _load_hook_module
+2026-12-18T06:57:32.6489524Z     self._hook_module = importlib_load_source(self.hook_module_name, self.hook_filename)
+2026-12-18T06:57:32.6490626Z                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6491709Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\compat.py", line 568, in importlib_load_source
+2026-12-18T06:57:32.6493003Z     mod_loader.exec_module(mod)
+2026-12-18T06:57:32.6493917Z   File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+2026-12-18T06:57:32.6494713Z   File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+2026-12-18T06:57:32.6495477Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\_pyinstaller_hooks_contrib\stdhooks\hook-pythoncom.py", line 21, in <module>
+2026-12-18T06:57:32.6496637Z     dll_filename = get_pywin32_module_file_attribute('pythoncom')
+2026-12-18T06:57:32.6497075Z                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6497711Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\utils\hooks\__init__.py", line 375, in get_pywin32_module_file_attribute
+2026-12-18T06:57:32.6498646Z     return get_module_attribute(module_name, '__file__')
+2026-12-18T06:57:32.6499272Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T06:57:32.6500380Z   File "D:\a\WeChat-sale\WeChat-sale\.build\pylibs\PyInstaller\utils\hooks\__init__.py", line 291, in get_module_attribute
+2026-12-18T06:57:32.6501368Z     raise AttributeError(f"Failed to retrieve attribute {attr_name} from module {module_name}") from e
+2026-12-18T06:57:32.6502108Z AttributeError: Failed to retrieve attribute __file__ from module pythoncom
+2026-12-18T06:57:32.9185582Z 打包失败
+2026-12-18T06:57:32.9186563Z At D:\a\WeChat-sale\WeChat-sale\build_exe.ps1:92 char:28
+2026-12-18T06:57:32.9187369Z + if ($LASTEXITCODE -ne 0) { throw "打包失败" }
+2026-12-18T06:57:32.9187840Z +                            ~~~~~~~~~~~~
+2026-12-18T06:57:32.9188334Z     + CategoryInfo          : OperationStopped: (打包失败:String) [], RuntimeException
+2026-12-18T06:57:32.9188836Z     + FullyQualifiedErrorId : 打包失败
+2026-12-18T06:57:32.9189088Z  
+2026-12-18T06:57:33.1140058Z Inno Setup 6 Command-Line Compiler
+2026-12-18T06:57:33.1140654Z Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+2026-12-18T06:57:33.1141229Z Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+2026-12-18T06:57:33.1141821Z Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+2026-12-18T06:57:33.1142355Z https://www.innosetup.com
+2026-12-18T06:57:33.1142559Z 
+2026-12-18T06:57:33.2531314Z Compiler engine version: Inno Setup 6.7.1
+2026-12-18T06:57:33.2531759Z Non-commercial use only
+2026-12-18T06:57:33.2531956Z 
+2026-12-18T06:57:33.3316503Z Preprocessing
+2026-12-18T06:57:33.3319589Z    Reading file: C:\Program Files (x86)\Inno Setup 6\ISPPBuiltins.iss
+2026-12-18T06:57:33.3334121Z Parsing [Setup] section, line 9
+2026-12-18T06:57:33.3334721Z Parsing [Setup] section, line 10
+2026-12-18T06:57:33.3335680Z Parsing [Setup] section, line 11
+2026-12-18T06:57:33.3336396Z Parsing [Setup] section, line 12
+2026-12-18T06:57:33.3336683Z Parsing [Setup] section, line 13
+2026-12-18T06:57:33.3336945Z Parsing [Setup] section, line 14
+2026-12-18T06:57:33.3337449Z Parsing [Setup] section, line 15
+2026-12-18T06:57:33.3338173Z Parsing [Setup] section, line 17
+2026-12-18T06:57:33.3338415Z Parsing [Setup] section, line 18
+2026-12-18T06:57:33.3338656Z Parsing [Setup] section, line 19
+2026-12-18T06:57:33.3338892Z Parsing [Setup] section, line 20
+2026-12-18T06:57:33.3339131Z Parsing [Setup] section, line 21
+2026-12-18T06:57:33.3339361Z Parsing [Setup] section, line 22
+2026-12-18T06:57:33.3339587Z Parsing [Setup] section, line 23
+2026-12-18T06:57:33.3339812Z Parsing [Setup] section, line 24
+2026-12-18T06:57:33.3340059Z Reading file (WizardImageFile)
+2026-12-18T06:57:33.3340320Z Reading file (WizardSmallImageFile)
+2026-12-18T06:57:33.3340594Z Preparing Setup program executable
+2026-12-18T06:57:33.6518712Z    Verification successful
+2026-12-18T06:57:33.6593083Z    Updating icons (Setup.e32)
+2026-12-18T06:57:33.6690757Z    Updating version info (Setup.e32)
+2026-12-18T06:57:33.6706108Z Determining language code pages
+2026-12-18T06:57:33.6706879Z Parsing [Languages] section, line 28
+2026-12-18T06:57:33.6707719Z    Reading file: D:\a\WeChat-sale\WeChat-sale\ChineseSimplified.isl
+2026-12-18T06:57:33.6755563Z    Messages in script file
+2026-12-18T06:57:33.6775294Z Reading default messages from Default.isl
+2026-12-18T06:57:33.6839073Z Parsing [Languages] section, line 28
+2026-12-18T06:57:33.6839642Z    Reading file: D:\a\WeChat-sale\WeChat-sale\ChineseSimplified.isl
+2026-12-18T06:57:33.6845192Z Parsing [LangOptions], [Messages], and [CustomMessages] sections
+2026-12-18T06:57:33.6845721Z    Messages in script file
+2026-12-18T06:57:33.6846326Z Reading [Code] section
+2026-12-18T06:57:33.6847304Z Parsing [Tasks] section, line 31
+2026-12-18T06:57:33.6847885Z Parsing [Icons] section, line 37
+2026-12-18T06:57:33.6848327Z Parsing [Icons] section, line 38
+2026-12-18T06:57:33.6848734Z Parsing [UninstallDelete] section, line 45
+2026-12-18T06:57:33.6849112Z Parsing [Run] section, line 41
+2026-12-18T06:57:33.6849381Z Parsing [Files] section, line 34
+2026-12-18T06:57:33.6854164Z Error on line 34 in D:\a\WeChat-sale\WeChat-sale\installer.iss: No files found matching "D:\a\WeChat-sale\WeChat-sale\dist\黑虎AI签单王\*"
+2026-12-18T06:57:33.6854826Z Compile aborted.
+2026-12-18T06:57:33.7421384Z ##[error]Process completed with exit code 1.
+2026-12-18T06:57:33.8289867Z Post job cleanup.
+2026-12-18T06:57:34.0343542Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-18T06:57:34.0702922Z git version 2.56.1.windows.2
+2026-12-18T06:57:34.0779750Z Temporarily overriding HOME='D:\a\_temp\0787c5b9-6df0-4085-926a-31c59b3548e4' before making global git config changes
+2026-12-18T06:57:34.0781061Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T06:57:34.0792564Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\WeChat-sale\WeChat-sale
+2026-12-18T06:57:34.1194191Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T06:57:34.1601564Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-18T06:57:34.6947033Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T06:57:34.7383401Z http.https://github.com/.extraheader
+2026-12-18T06:57:34.7431419Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T06:57:34.7806100Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-18T06:57:35.3023157Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T06:57:35.3377434Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-18T06:57:35.8976884Z Cleaning up orphan processes
+2026-12-18T06:57:35.9427714Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

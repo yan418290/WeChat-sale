@@ -26,23 +26,33 @@ if (-not $Python -or -not (Test-Path $Python)) {
     if (-not $cmd) { throw "未找到 Python，请用 -Python 指定解释器路径" }
     $Python = $cmd.Source
 }
+
+$venvDir = Join-Path $root ".build\venv"
+
+# 统一把依赖装进项目 venv 的 site-packages（标准布局）：pywin32 的
+# pywintypes/pythoncom 在 pip --target 目录布局下 PyInstaller 定位不到
+if ($Python -notlike "$venvDir*") {
+    if (-not (Test-Path (Join-Path $venvDir "pyvenv.cfg"))) {
+        & $Python -m venv $venvDir
+        if ($LASTEXITCODE -ne 0) { throw "创建 venv 失败：$venvDir" }
+    }
+    $Python = Join-Path $venvDir "Scripts\python.exe"
+}
+if (-not (Test-Path $Python)) { throw "venv 解释器不存在：$Python" }
 Write-Host "使用解释器：$Python"
 
-$pylibs = Join-Path $root ".build\pylibs"
-
-# 项目内解释器由 uv 管理，可能没有 pip，缺失时改用 uv 安装到 .build\pylibs
+# 解释器可能由 uv 管理、没有 pip，缺失时回退 uv（装入该环境 site-packages）
 # 这些命令会把进度/警告写到 stderr，$ErrorActionPreference=Stop 下会被当成
 # NativeCommandError 中断脚本，因此这一段临时放宽，失败一律看退出码
-function Install-ToPylibs([string[]]$packages) {
+function Install-Packages([string[]]$packages) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
         & $Python -m pip --version *> $null
-        $hasPip = ($LASTEXITCODE -eq 0)
-        if ($hasPip) {
-            & $Python -m pip install --target $pylibs @packages -i https://pypi.org/simple --no-warn-script-location
+        if ($LASTEXITCODE -eq 0) {
+            & $Python -m pip install @packages -i https://pypi.org/simple --no-warn-script-location
         } else {
-            & uv pip install --target $pylibs --python $Python @packages --no-warn-script-location
+            & uv pip install --python $Python @packages --no-warn-script-location
         }
     } finally {
         $ErrorActionPreference = $previous
@@ -50,25 +60,13 @@ function Install-ToPylibs([string[]]$packages) {
     if ($LASTEXITCODE -ne 0) { throw "依赖安装失败：$($packages -join ' ')" }
 }
 
-if (-not (Test-Path (Join-Path $pylibs "PyInstaller"))) {
-    New-Item -ItemType Directory -Force -Path $pylibs | Out-Null
-    Install-ToPylibs @("pyinstaller")
-}
-# 原生窗口依赖：pywebview + pythonnet（WebView2 后端）
-if (-not (Test-Path (Join-Path $pylibs "webview"))) {
-    Install-ToPylibs @("pywebview", "pythonnet")
-}
-# 业务依赖：CI/全新环境上不存在，必须显式安装（本地 .build\pylibs 可能已有）
-if (-not (Test-Path (Join-Path $pylibs "httpx"))) {
-    Install-ToPylibs @("httpx", "anytree")
-}
-if (-not (Test-Path (Join-Path $pylibs "uiautomation"))) {
-    Install-ToPylibs @("uiautomation", "wxauto4", "pywin32")
-}
-if (-not (Test-Path (Join-Path $pylibs "rapidocr_onnxruntime"))) {
-    Install-ToPylibs @("rapidocr_onnxruntime", "onnxruntime")
-}
-$env:PYTHONPATH = $pylibs
+# 全量安装构建所需依赖（已装齐时 pip 秒过，无需按目录判重）
+Install-Packages @(
+    "pyinstaller", "pywebview", "pythonnet",
+    "httpx", "anytree",
+    "uiautomation", "wxauto4", "pywin32",
+    "rapidocr_onnxruntime", "onnxruntime"
+)
 
 & $Python -m PyInstaller --noconfirm --clean --onedir --noconsole --name $Name `
     --collect-all webview `
