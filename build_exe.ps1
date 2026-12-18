@@ -63,7 +63,7 @@ if (-not (Test-Path (Join-Path $pylibs "httpx"))) {
     Install-ToPylibs @("httpx", "anytree")
 }
 if (-not (Test-Path (Join-Path $pylibs "uiautomation"))) {
-    Install-ToPylibs @("uiautomation", "wxauto4")
+    Install-ToPylibs @("uiautomation", "wxauto4", "pywin32")
 }
 if (-not (Test-Path (Join-Path $pylibs "rapidocr_onnxruntime"))) {
     Install-ToPylibs @("rapidocr_onnxruntime", "onnxruntime")
