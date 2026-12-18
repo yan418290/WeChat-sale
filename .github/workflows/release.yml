@@ -48,14 +48,6 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install innosetup -y --no-progress
 
-      - name: Fetch Inno Chinese language file (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: >-
-          Invoke-WebRequest -UseBasicParsing
-          -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl"
-          -OutFile "ChineseSimplified.isl"
-
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
