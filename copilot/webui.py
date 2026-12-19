@@ -2175,7 +2175,7 @@ function renderSettings(s){
         fld('窗口类名','set-wecom_window_class',wc.window_class,{ph:'WeWorkWindow'})+
         fld('窗口标题关键字','set-wecom_window_title_hint',wc.window_title_hint,{ph:'企业微信'})+
         fld('OCR 最低置信度','set-wecom_ocr_min_confidence',wc.ocr_min_confidence,{num:true,hint:'识别置信度低于该值的文本会被丢弃'})+
-        selFld('个人微信接入方式','set-wechat_backend',wt.backend||'filebridge',[['wxauto','wxauto 桌面自动化（真实）'],['filebridge','文件桥（调试）']])+
+        selFld('个人微信接入方式','set-wechat_backend',wt.backend||'auto',[['auto','自动（wxauto 失效时无感降级到截图 OCR）'],['wxauto','wxauto 桌面自动化（真实）'],['ocr','截图 OCR 备选'],['filebridge','文件桥（调试）']])+
       '</div>'+
       '<div style="display:flex;gap:10px;margin-top:12px">'+
         '<button class="btn" data-act="test-channel" data-channel="wecom">测试企业微信连接</button>'+

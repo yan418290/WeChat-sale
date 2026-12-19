@@ -19,6 +19,7 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -45,6 +46,11 @@ PW_CLIENTONLY = 0x1
 PW_RENDERFULLCONTENT = 0x2
 WM_LBUTTONDOWN = 0x0201
 WM_LBUTTONUP = 0x0202
+
+logger = logging.getLogger(__name__)
+
+# 旧版状态文件里 seen 存的是 sha1 摘要，用 40 位十六进制识别
+_HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 class _BitmapInfoHeader(ctypes.Structure):
@@ -111,18 +117,125 @@ def parse_ocr_result(raw: Iterable[Any], min_confidence: float = 0.0) -> list[di
     return items
 
 
-# 会话列表行过滤：时间分隔、日期、未读徽标（纯数字）
+def _is_me_bubble(
+    red: int,
+    green: int,
+    blue: int,
+    hue_range: tuple[float, float],
+    min_saturation: float,
+) -> bool:
+    """按 HSV 色相判定「我方气泡颜色」。
+
+    真机实测（2026-12-19）：企业微信新版我方气泡是浅蓝 #C9E7FF
+    （hue≈207°，sat≈0.21），个人微信我方气泡是绿色 #9DF29F
+    （hue≈121°，sat≈0.35；经典 #95EC69 hue≈100°）——两个 App 我方
+    气泡颜色完全不同，色相区间按渠道配置（企微=蓝、个微=绿）。
+    白色/浅灰聊天底色饱和度≈0，不会误判。
+    """
+    mx = max(red, green, blue)
+    mn = min(red, green, blue)
+    if mx <= 0 or mx - mn <= 0:
+        return False
+    if (mx - mn) / mx < min_saturation:
+        return False
+    if mx == red:
+        hue = 60.0 * (((green - blue) / (mx - mn)) % 6)
+    elif mx == green:
+        hue = 60.0 * ((blue - red) / (mx - mn) + 2)
+    else:
+        hue = 60.0 * ((red - green) / (mx - mn) + 4)
+    return hue_range[0] <= hue <= hue_range[1]
+
+
+def annotate_ocr_items(
+    items: list[dict[str, Any]],
+    image: Any,
+    offset_x: float = 0.0,
+    offset_y: float = 0.0,
+    min_bg_ratio: float = 0.45,
+    small_ratio: float = 0.6,
+    me_hue_range: tuple[float, float] = (80.0, 175.0),
+    me_min_saturation: float = 0.15,
+) -> list[dict[str, Any]]:
+    """按气泡底色给每个 OCR 框标注归属（借鉴 Jev OCR 方案）。
+
+    对每个文本框取样内部区域的像素逐框判定，而不是只按左右位置猜：
+
+    - 框内众数底色占比 < ``min_bg_ratio`` → 文字叠在图片上，丢弃（keep=False）；
+    - 字高 < 0.6×正常行高 → 小字（时间/角标），丢弃；
+    - 底色为我方气泡颜色（HSV 色相在 ``me_hue_range`` 内且饱和度 ≥
+      ``me_min_saturation``）→ 我方（side_hint="out"）；企微我方气泡是
+      浅蓝、个微是绿，色相区间按渠道配置（见渠道类注释）；
+    - 浅底深字（灰度 p95-p5 ≥ 150）→ 客户气泡（side_hint="in"）；
+    - 其余灰色文字（时间分隔条等）→ side_hint=None，不进正文。
+
+    拿不到像素（依赖缺失/空图）时原样返回，调用方退回位置判定。
+    """
+    if not items:
+        return items
+    try:
+        import numpy as np  # type: ignore
+
+        pixels = np.asarray(image.convert("RGB"))
+    except Exception:  # noqa: BLE001
+        return items
+    height_px, width_px = pixels.shape[:2]
+    med_h = _median([it["h"] for it in items if it["h"] > 0]) or 0.0
+    for item in items:
+        item.setdefault("keep", True)
+        item.setdefault("side_hint", None)
+        # 取框内部 80% 区域，避免把气泡边缘外聊天底色一起算进来
+        inset_x = item["w"] * 0.1
+        inset_y = item["h"] * 0.1
+        x0 = int(max(item["x"] - offset_x + inset_x, 0))
+        y0 = int(max(item["y"] - offset_y + inset_y, 0))
+        x1 = int(min(item["x"] - offset_x + item["w"] - inset_x, width_px))
+        y1 = int(min(item["y"] - offset_y + item["h"] - inset_y, height_px))
+        if x1 - x0 < 3 or y1 - y0 < 3:
+            continue
+        region = pixels[y0:y1, x0:x1]
+        quant = (region.reshape(-1, 3).astype(np.int32) >> 3)
+        colors, counts = np.unique(quant, axis=0, return_counts=True)
+        modal = colors[counts.argmax()]
+        ratio = float(counts.max()) / quant.shape[0]
+        if ratio < min_bg_ratio:
+            item["keep"] = False
+            item["drop_reason"] = "image"
+            continue
+        if med_h > 0 and item["h"] < small_ratio * med_h:
+            item["keep"] = False
+            item["drop_reason"] = "small"
+            continue
+        red, green, blue = (int(value) << 3 for value in modal)
+        if _is_me_bubble(red, green, blue, me_hue_range, me_min_saturation):
+            item["side_hint"] = "out"
+            continue
+        gray = (
+            region[:, :, 0] * 0.299
+            + region[:, :, 1] * 0.587
+            + region[:, :, 2] * 0.114
+        )
+        p95, p5 = np.percentile(gray, 95), np.percentile(gray, 5)
+        if float(p95) - float(p5) >= 150:
+            item["side_hint"] = "in"
+    return items
+
+
+# 会话列表行过滤：时间分隔、日期、未读徽标（纯数字）。
+# 组合式「昨天 15:04」「11月18日 13:48」「星期三 上午9:20」（个微常见）整行命中
 _META_TEXT_RE = re.compile(
-    r"^(?:(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2}"
-    r"|昨天|前天|星期[一二三四五六日天]|周[一二三四五六日天]"
-    r"|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2}"
+    r"^(?:(?:昨天|前天|今天|星期[一二三四五六日天]|周[一二三四五六日天]"
+    r"|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2})"
+    r"(?:\s*(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2})?"
+    r"|(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2}"
     r"|\d{1,3}|\d+\s*条.*)$"
 )
 # 聊天正文过滤：只过滤时间分隔与条数提示；价格/数量/电话等纯数字是有效消息，必须保留
 _CHAT_META_RE = re.compile(
-    r"^(?:(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2}"
-    r"|昨天|前天|星期[一二三四五六日天]|周[一二三四五六日天]"
-    r"|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2}"
+    r"^(?:(?:昨天|前天|今天|星期[一二三四五六日天]|周[一二三四五六日天]"
+    r"|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2})"
+    r"(?:\s*(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2})?"
+    r"|(?:上午|下午|凌晨|晚上|中午)?\s*\d{1,2}[:：]\d{2}"
     r"|\d+\s*条.*)$"
 )
 
@@ -170,21 +283,40 @@ def _pick_row_name(
     top_cy = min(item["cy"] for item in candidates)
     top = [item for item in candidates if item["cy"] <= top_cy + 12]
     top.sort(key=lambda it: it["x"])
-    return _join_tokens(item["text"] for item in top)
+    # 预览里的「[有人@我]」若与姓名行合并，会污染会话名，先剥除
+    return _join_tokens(
+        re.sub(r"\[有人@我\]", "", item["text"]) for item in top
+    )
 
 
 def group_ocr_messages(
     items: Iterable[dict[str, Any]], chat_left: float, chat_right: float
 ) -> list[dict[str, Any]]:
-    """把聊天区文本块聚类成消息，并按水平位置区分 in/out。"""
-    ordered = sorted(items, key=lambda it: (it["cy"], it["x"]))
+    """把聊天区文本块聚类成消息，并区分 in/out。
+
+    有颜色标注（annotate_ocr_items）时优先按气泡颜色判定我方/客户，
+    没有标注的灰字（时间分隔条等）不进正文；完全没有可用标注时退回
+    传统的左右位置判定（中线取聊天区 55% 处）。
+    """
+    ordered = [
+        item
+        for item in sorted(items, key=lambda it: (it["cy"], it["x"]))
+        if item.get("keep", True)
+    ]
     if not ordered:
         return []
+    hinted = [item for item in ordered if item.get("side_hint") in ("in", "out")]
+    if hinted:
+        ordered = hinted
     line_height = _median([it["h"] for it in ordered if it["h"] > 0]) or 16.0
     center = chat_left + (chat_right - chat_left) * 0.55
     lines: list[dict[str, Any]] = []
     for item in ordered:
-        side = "out" if item["cx"] >= center else "in"
+        hint = item.get("side_hint")
+        if hint in ("in", "out"):
+            side = hint
+        else:
+            side = "out" if item["cx"] >= center else "in"
         if lines and abs(lines[-1]["cy"] - item["cy"]) <= line_height * 0.6:
             line = lines[-1]
             line["items"].append(item)
@@ -234,6 +366,27 @@ def message_hashes(texts: Iterable[str]) -> list[str]:
     return hashes
 
 
+def similar(left: str, right: str, threshold: float = 0.75) -> bool:
+    """OCR 抖动容错比较：识别差异在容忍范围内时视为同一条消息。
+
+    先做长度差早退，再允许等长文本有一处字符不同，最后才走
+    SequenceMatcher 相似度；比较前会去掉空白/标点/大小写差异。
+    """
+    a = _normalize_name(left)
+    b = _normalize_name(right)
+    if not a or not b:
+        return a == b
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > max(2, min(len(a), len(b)) // 4):
+        return False
+    if len(a) == len(b) and len(a) >= 3:
+        diffs = sum(1 for x, y in zip(a, b) if x != y)
+        if diffs <= 1:
+            return True
+    return SequenceMatcher(None, a, b).ratio() >= threshold
+
+
 def unread_intervals(red_rows: Iterable[int], tolerance: int = 6) -> list[tuple[int, int]]:
     """把未读红点的 y 坐标合并成区间。"""
     intervals: list[tuple[int, int]] = []
@@ -251,6 +404,14 @@ class WeComAutoChannel:
 
     name = "wecom"
     backend = "wecom-auto"
+    # 报错文案里对用户展示的 App 名称，个微子类覆写
+    app_label = "企业微信"
+    # 子类（个人微信 OCR 备选）用 meta.source 区分消息来源
+    meta_source = "wecom_auto"
+    # 我方气泡 HSV 色相判定：企微新版我方气泡是浅蓝（真机 #C9E7FF，
+    # hue≈207°，sat≈0.21）；个微子类覆写为绿色区间（#9DF29F hue≈121°）
+    ocr_me_hue_range: tuple[float, float] = (190.0, 245.0)
+    ocr_me_min_saturation: float = 0.15
 
     def __init__(
         self,
@@ -267,6 +428,8 @@ class WeComAutoChannel:
         chat_bottom_margin_px: int = 110,
         unread_strip_px: int = 28,
         ocr_min_confidence: float = 0.5,
+        check_every_polls: int = 20,
+        layout_alert_polls: int = 3,
     ):
         self.state_path = Path(state_path)
         self.window_class = window_class or "WeWorkWindow"
@@ -281,12 +444,19 @@ class WeComAutoChannel:
         self.chat_bottom_margin_px = int(chat_bottom_margin_px)
         self.unread_strip_px = int(unread_strip_px)
         self.ocr_min_confidence = float(ocr_min_confidence)
+        self.check_every_polls = max(int(check_every_polls or 1), 1)
+        self.layout_alert_polls = max(int(layout_alert_polls or 1), 1)
+        self._poll_count = 0
+        self._layout_failures = 0
+        self._layout_alert = ""
         self._state = self._load_state()
         self._lock = threading.Lock()
         self._ocr: Any = None
 
     # ---------- 状态 ----------
     def status_text(self) -> str:
+        if self._layout_alert:
+            return self._layout_alert
         if not _HAVE_WIN32:
             return "企业微信桌面接入不可用：缺少 pywin32（pip install pywin32）"
         if self._find_window() is None:
@@ -294,6 +464,8 @@ class WeComAutoChannel:
         return f"企业微信桌面接入正常（窗口类 {self.window_class}，截图 OCR + 剪贴板）"
 
     def healthy(self) -> bool:
+        if self._layout_alert:
+            return False
         try:
             return _HAVE_WIN32 and self._find_window() is not None
         except Exception:  # noqa: BLE001
@@ -301,14 +473,14 @@ class WeComAutoChannel:
 
     def selftest(self) -> tuple[bool, str]:
         if not _HAVE_WIN32:
-            return False, "缺少 pywin32，无法读取企业微信窗口（pip install pywin32）"
+            return False, f"缺少 pywin32，无法读取{self.app_label}窗口（pip install pywin32）"
         try:
             self._ocr_engine()
         except Exception as exc:  # noqa: BLE001
             return False, f"OCR 依赖不可用：{exc}（pip install rapidocr_onnxruntime）"
         hwnd = self._find_window()
         if hwnd is None:
-            return False, "未找到企业微信窗口，请确认客户端已登录并保持窗口打开"
+            return False, f"未找到{self.app_label}窗口，请确认客户端已登录并保持窗口打开"
         try:
             width, height = _client_size(hwnd)
             image = _capture_client(hwnd, width, height)
@@ -317,7 +489,7 @@ class WeComAutoChannel:
             return False, f"截图或 OCR 失败：{exc}"
         if not items:
             return False, "截图成功但未识别到文字，请确认窗口没有最小化或完全被遮挡"
-        return True, f"企业微信桌面接入正常（识别到 {len(items)} 段文本）"
+        return True, f"{self.app_label}桌面接入正常（识别到 {len(items)} 段文本）"
 
     # ---------- 收 ----------
     def poll(self) -> list[IncomingMessage]:
@@ -332,12 +504,34 @@ class WeComAutoChannel:
                 return []
             regions = self._regions(width, height)
             image = _capture_client(hwnd, width, height)
+            # P3 锚点自检哨兵：定期核对布局与固定比例预期，偏差超阈值先报警，
+            # 连续多次失败则停用采集（防客户端改版后静默采错），恢复后自动解除
+            self._poll_count += 1
+            if self._poll_count % self.check_every_polls == 0 or self._layout_alert:
+                ok, detail = layout_sentinel(image, regions)
+                if ok:
+                    if self._layout_alert or self._layout_failures:
+                        logger.info("企业微信布局自检恢复：%s", detail)
+                    self._layout_failures = 0
+                    self._layout_alert = ""
+                else:
+                    self._layout_failures += 1
+                    logger.warning(
+                        "企业微信布局自检异常（第 %d 次）：%s", self._layout_failures, detail
+                    )
+                    if self._layout_failures >= self.layout_alert_polls:
+                        self._layout_alert = (
+                            f"{self.app_label}界面自检连续失败，已暂停采集："
+                            f"{detail}（请检查客户端是否改版、有无弹窗遮挡）"
+                        )
+                    if self._layout_alert:
+                        return []
             list_items = [
                 item for item in self._ocr_image(image)
                 if _inside(item, regions["list"])
             ]
             rows = group_list_rows(list_items, tolerance=34, right_limit=_list_right_limit(regions))
-            rows = [row for row in rows if not should_skip_conversation(row.get("name"))]
+            rows = [row for row in rows if not self._skip_conversation(str(row.get("name") or ""))]
             if not rows:
                 return []
             primed = bool(self._state.get("primed"))
@@ -385,7 +579,7 @@ class WeComAutoChannel:
             conversation = self._current_conversation(image, regions)
             if not conversation:
                 return {"ok": False, "conversation": "", "messages": [], "error": "未能识别当前会话，请先在企业微信中打开客户聊天"}
-            if should_skip_conversation(conversation):
+            if self._skip_conversation(conversation):
                 return {
                     "ok": False,
                     "conversation": conversation,
@@ -397,6 +591,14 @@ class WeComAutoChannel:
                 chat_image,
                 offset_x=regions["chat"][0],
                 offset_y=regions["chat"][1],
+            )
+            items = annotate_ocr_items(
+                items,
+                chat_image,
+                offset_x=regions["chat"][0],
+                offset_y=regions["chat"][1],
+                me_hue_range=self.ocr_me_hue_range,
+                me_min_saturation=self.ocr_me_min_saturation,
             )
             grouped = group_ocr_messages(items, regions["chat"][0], regions["chat"][2])
             # 聊天区里居中的「14:32 / 昨天 15:04」是时间分隔条，用来给其后的消息定时间
@@ -453,7 +655,7 @@ class WeComAutoChannel:
         primed: bool,
     ) -> list[IncomingMessage]:
         conversation = row["name"]
-        if should_skip_conversation(conversation):
+        if self._skip_conversation(conversation):
             return []
         list_x0, _list_y0, list_x1, _list_y1 = regions["list"]
         # 点击姓名区域（列表中部），不要点头像，否则部分版本不会切换会话
@@ -467,17 +669,38 @@ class WeComAutoChannel:
 
         chat_image = image.crop(tuple(int(v) for v in regions["chat"]))
         items = self._ocr_image(chat_image, offset_x=regions["chat"][0], offset_y=regions["chat"][1])
+        items = annotate_ocr_items(
+            items,
+            chat_image,
+            offset_x=regions["chat"][0],
+            offset_y=regions["chat"][1],
+            me_hue_range=self.ocr_me_hue_range,
+            me_min_saturation=self.ocr_me_min_saturation,
+        )
         grouped = group_ocr_messages(items, regions["chat"][0], regions["chat"][2])
         inbound = [msg["text"] for msg in grouped if msg["side"] == "in"]
 
         state = self._state.setdefault("conversations", {}).setdefault(
             conversation, {"seen": []}
         )
-        seen = [str(item) for item in state.get("seen") or []]
-        seen_set = set(seen)
+        # P2 抖动去重：OCR 每次可能把同一条消息识别得略有出入，精确哈希会把
+        # 它当成新消息反复上报；改用文本相似度比对，旧状态文件里的摘要仍保留兼容
+        legacy = [str(item) for item in state.get("seen") or []]
+        legacy_hashes = [item for item in legacy if _HEX40_RE.fullmatch(item)]
+        legacy_set = set(legacy_hashes)
+        seen_texts = [str(item) for item in state.get("seen_texts") or []]
         hashes = message_hashes(inbound)
-        fresh = [text for text, digest in zip(inbound, hashes) if digest not in seen_set]
-        state["seen"] = (seen + [digest for digest in hashes if digest not in seen_set])[-500:]
+        fresh: list[str] = []
+        fresh_hashes: list[str] = []
+        for text, digest in zip(inbound, hashes):
+            if digest in legacy_set:
+                continue
+            if any(similar(text, seen) for seen in seen_texts):
+                continue
+            fresh.append(text)
+            fresh_hashes.append(digest)
+        state["seen"] = (legacy_hashes + fresh_hashes)[-500:]
+        state["seen_texts"] = (seen_texts + fresh)[-500:]
         state["last_scan"] = datetime.now().isoformat(timespec="seconds")
 
         if not primed and not self.first_poll_emit:
@@ -491,13 +714,17 @@ class WeComAutoChannel:
                     text=text,
                     customer_name=conversation,
                     msg_type="text",
-                    meta={"source": "wecom_auto", "ocr": True},
+                    meta={"source": self.meta_source, "ocr": True},
                     external_id=hashlib.sha1(text.encode("utf-8")).hexdigest(),
                 )
             )
         return out
 
     # ---------- 窗口与布局 ----------
+    def _skip_conversation(self, name: str) -> bool:
+        """会话过滤钩子；个人微信等子类可叠加群聊判定。"""
+        return should_skip_conversation(name)
+
     def _find_window(self) -> Any:
         if not _HAVE_WIN32:
             return None
@@ -567,16 +794,25 @@ class WeComAutoChannel:
         )
         return any(name_matches(conversation, item["text"]) for item in items)
 
+    def _unread_x_bounds(self, width: int) -> tuple[int, int]:
+        """未读红点在会话列表行内的横向扫描范围（相对列表区左缘）。
+
+        企微红点在行右侧竖条；个微（4.x）红点在头像右上角（行左侧），
+        个微子类覆写。返回 (x0, x1)。
+        """
+        strip = max(6, min(self.unread_strip_px, width // 3))
+        return width - strip, width
+
     def _unread_intervals(
         self, image: Any, list_rect: tuple[int, int, int, int]
     ) -> list[tuple[int, int]]:
         crop = image.crop(tuple(int(v) for v in list_rect))
         pixels = crop.load()
         width, height = crop.size
-        strip = max(6, min(self.unread_strip_px, width // 3))
+        x0, x1 = self._unread_x_bounds(width)
         red_rows: list[int] = []
         for y in range(height):
-            for x in range(width - strip, width):
+            for x in range(x0, x1):
                 r, g, b = pixels[x, y][:3]
                 if r >= 190 and g <= 110 and b <= 110:
                     red_rows.append(y)
@@ -626,6 +862,42 @@ class WeComAutoChannel:
             temp.replace(self.state_path)
         except OSError:
             pass
+
+
+# ======================= 布局自检（P3） =======================
+def layout_sentinel(
+    image: Any, regions: dict[str, tuple[int, int, int, int]]
+) -> tuple[bool, str]:
+    """锚点自检哨兵：核对截图与固定比例布局的预期是否仍然吻合。
+
+    检查聊天区与会话列表的底色众数占比：正常情况下两者都以背景色为画面
+    主体；弹窗遮挡、客户端大改版、深色弹层等会让占比显著下降。取不到
+    像素时放行（宁可漏报也不误停）。
+    """
+    try:
+        import numpy as np  # type: ignore
+
+        pixels = np.asarray(image.convert("RGB"))
+    except Exception:  # noqa: BLE001
+        return True, "跳过布局自检（无法读取像素）"
+    checks = (
+        ("聊天区", regions["chat"], 0.40),
+        ("会话列表", regions["list"], 0.25),
+    )
+    for label, (x0, y0, x1, y1), floor in checks:
+        height_px, width_px = pixels.shape[:2]
+        region = pixels[
+            max(int(y0), 0): min(int(y1), height_px),
+            max(int(x0), 0): min(int(x1), width_px),
+        ]
+        if region.size == 0:
+            return False, f"{label}区域为空，布局比例与窗口尺寸不符"
+        quant = (region.reshape(-1, 3).astype(np.int32) >> 3)
+        _colors, counts = np.unique(quant, axis=0, return_counts=True)
+        ratio = float(counts.max()) / quant.shape[0]
+        if ratio < floor:
+            return False, f"{label}底色占比仅 {ratio:.0%}（预期 ≥ {floor:.0%}），疑似弹窗遮挡或界面改版"
+    return True, "布局正常"
 
 
 # ======================= Windows 底层操作 =======================

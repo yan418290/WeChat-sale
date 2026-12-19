@@ -124,8 +124,15 @@
     "state_file": "wecom_auto.json"
   },
   "wechat": {
-    "backend": "wxauto",
-    "watch_sessions": []
+    "backend": "auto",
+    "watch_sessions": [],
+    "state_file": "wechat_wxauto.json",
+    "ocr_state_file": "wechat_ocr.json",
+    "ocr_probe_seconds": 0,
+    "ocr_nav_width_px": 70,
+    "ocr_list_width_ratio": 0.26,
+    "ocr_chat_top_margin_px": 70,
+    "ocr_chat_bottom_margin_px": 150
   },
   "assist": {
     "enabled": true,

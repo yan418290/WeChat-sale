@@ -283,6 +283,12 @@ class WeChatWxAutoChannel:
         self._attach_at = 0.0
         self._last_poll_at = 0.0
         self._listening: set[str] = set()
+        # 降级信号：wxauto 接口连续异常 / 连续空会话。
+        # 微信升级（如 4.x → 5.x）导致 UIA 接口失效时，典型表现就是
+        # GetSession 反复抛错或一直返回空，auto 渠道据此无感切到 OCR 备选。
+        self.consecutive_errors = 0
+        self.empty_polls = 0
+        self.last_error = ""
 
     # ================= 对外接口 =================
     @property
@@ -304,6 +310,11 @@ class WeChatWxAutoChannel:
         """
         return self._wx is not None or _wechat_window_exists()
 
+    @property
+    def degraded(self) -> bool:
+        """wxauto 是否已连续失败到应当降级的程度（供 auto 渠道参考）。"""
+        return self.consecutive_errors >= 3 or self.empty_polls >= 10
+
     def selftest(self) -> tuple[bool, str]:
         try:
             self._attach()
@@ -317,11 +328,16 @@ class WeChatWxAutoChannel:
             return []
         self._last_poll_at = now
 
-        wx = self._attach()
-        # wxauto4（当前打包版本）没有 GetNextNewMessage，改用 GetSession + ChatWith + GetAllMessage
-        if hasattr(wx, "GetSession") and hasattr(wx, "ChatWith"):
-            return self._poll_wxauto4(wx)
-        return self._poll_legacy(wx)
+        try:
+            wx = self._attach()
+            # wxauto4（当前打包版本）没有 GetNextNewMessage，改用 GetSession + ChatWith + GetAllMessage
+            if hasattr(wx, "GetSession") and hasattr(wx, "ChatWith"):
+                return self._poll_wxauto4(wx)
+            return self._poll_legacy(wx)
+        except Exception as exc:  # noqa: BLE001
+            self.consecutive_errors += 1
+            self.last_error = str(exc) or f"{type(exc).__name__} 采集异常"
+            raise
 
     def capture_current(self) -> dict[str, Any]:
         """后台读取当前正打开的会话（只读，不点击、不切换窗口）。"""
@@ -442,10 +458,16 @@ class WeChatWxAutoChannel:
     def _poll_wxauto4(self, wx: Any) -> list[IncomingMessage]:
         try:
             sessions = wx.GetSession() or []
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            self.consecutive_errors += 1
+            self.last_error = f"GetSession 调用失败：{exc}"
             return []
         if not isinstance(sessions, (list, tuple)):
+            self.consecutive_errors += 1
+            self.last_error = "GetSession 返回类型异常"
             return []
+        self.consecutive_errors = 0
+        self.empty_polls = 0 if sessions else self.empty_polls + 1
 
         primed = bool(self._state.get("primed"))
         emit = primed or self.first_poll_emit

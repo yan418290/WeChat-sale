@@ -238,7 +238,13 @@ class Workbench:
             "channel_health": {
                 name: {
                     "backend": str(getattr(adapter, "backend", type(adapter).__name__)),
-                    "detail": str(getattr(adapter, "status_text", "") or ""),
+                    # status_text 可能是 property（wxauto/自适应）或方法（wecom_auto/ocr），统一取值
+                    "detail": str(
+                        (lambda v: v() if callable(v) else v)(
+                            getattr(adapter, "status_text", "")
+                        )
+                        or ""
+                    ),
                     "healthy": bool(_safe_healthy(adapter)),
                 }
                 for name, adapter in self.orchestrator.channels.items()
@@ -837,7 +843,7 @@ class Workbench:
             if isinstance(wechat, dict):
                 if "backend" in wechat:
                     backend = _str(wechat.get("backend"))
-                    if backend in ("wxauto", "filebridge"):
+                    if backend in ("auto", "wxauto", "ocr", "filebridge"):
                         c.wechat.backend = backend
                 if "watch_sessions" in wechat:
                     c.wechat.watch_sessions = _list(wechat.get("watch_sessions"))

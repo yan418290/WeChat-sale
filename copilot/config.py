@@ -260,14 +260,29 @@ class WeChatConfig:
 
     backend:
       - wxauto: Windows 微信客户端桌面自动化（需保持微信登录且窗口可操作）
+      - ocr: 截图 OCR 备选方案（与企微渠道同一套采集核心）
+      - auto: 优先 wxauto；wxauto 失效（如微信升级后 UIA 接口变化）时
+        自动无感降级到 OCR，无需人工干预（默认）
       - filebridge: JSONL 文件桥
     """
 
-    backend: str = "wxauto"
+    backend: str = "auto"
     # 为空表示监听全部会话；填写后只监听这些会话
     watch_sessions: list[str] = field(default_factory=list)
     # 已读消息 hash，持久化在 data/channels 下，重启后不会重复导入
     state_file: str = "wechat_wxauto.json"
+    # ---- 截图 OCR 备选方案（backend=auto 降级时 / backend=ocr 时使用）----
+    ocr_state_file: str = "wechat_ocr.json"
+    # 降级到 OCR 后，每隔多少秒探测一次 wxauto 是否恢复；0 = 不自动切回，
+    # 保持 OCR 采集直到重启程序或改回配置（探测会短暂抢焦点，默认关闭）
+    ocr_probe_seconds: int = 0
+    # 个微窗口布局参数（与企微渠道同含义）：左侧导航宽 / 会话列表宽占比 /
+    # 聊天区上下留白。4.x（Weixin.exe）真机截图实测：导航约 70px，
+    # 列表占比约 0.27；顶部需盖住「系统标题栏 + 会话标题行」两层
+    ocr_nav_width_px: int = 70
+    ocr_list_width_ratio: float = 0.26
+    ocr_chat_top_margin_px: int = 70
+    ocr_chat_bottom_margin_px: int = 150
 
 
 @dataclass

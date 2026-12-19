@@ -15,6 +15,8 @@ from unittest import mock
 
 from copilot.channels import build_channels
 from copilot.channels.filebridge import FileBridgeChannel
+from copilot.channels.wechat_auto import WeChatAutoChannel
+from copilot.channels.wechat_ocr import WeChatOcrChannel
 from copilot.channels.wechat_wxauto import WeChatWxAutoChannel
 from copilot.channels.wecom_auto import (
     WeComAutoChannel,
@@ -291,7 +293,10 @@ class BuildChannelsTest(unittest.TestCase):
             adapters = {adapter.name: adapter for adapter in build_channels(cfg)}
 
         self.assertIsInstance(adapters["wecom"], WeComAutoChannel)
-        self.assertIsInstance(adapters["wechat"], WeChatWxAutoChannel)
+        # wechat 默认 backend=auto：自适应渠道，primary=wxauto，fallback=截图 OCR
+        self.assertIsInstance(adapters["wechat"], WeChatAutoChannel)
+        self.assertIsInstance(adapters["wechat"]._primary, WeChatWxAutoChannel)
+        self.assertIsInstance(adapters["wechat"]._fallback, WeChatOcrChannel)
 
     def test_filebridge_by_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
