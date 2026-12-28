@@ -384,11 +384,21 @@ class ContextAgentTest(unittest.TestCase):
 
         first = self.wb.analysis_view(cid)
         self.assertTrue(first["ok"])
-        self.assertIn("需求", first["labels"]["need"])
-        self.assertTrue(first["summary"])
+        # 仅打开分析页不自动调用模型生成结论
+        self.assertEqual(first["reason"], "not_generated")
+        self.assertEqual(first["summary"], "")
+        self.assertEqual(first["detail"], {})
         # 上下文包给页面够用即可，完整对话走单独接口
         self.assertNotIn("transcript", first["pack"])
         self.assertNotIn("compressed_head", first["pack"])
+
+        manual = self.wb.analysis_refresh(cid, {"reason": "manual"})
+        self.assertTrue(manual["ok"])
+        self.assertIn("需求", manual["labels"]["need"])
+        self.assertTrue(manual["summary"])
+        cached = self.wb.analysis_view(cid)
+        self.assertEqual(cached["reason"], "cached")
+        self.assertEqual(cached["summary"], manual["summary"])
 
         refreshed = self.wb.analysis_refresh(cid, {"note": "客户老板姓王，助理只做对接"})
         self.assertTrue(refreshed["ok"])

@@ -5,8 +5,11 @@
 
 窗口造型与交互由原生桥（copilot/assist_window.py 的 AssistBridge）配合：
 - 按住除按钮和话术文本以外的任意位置拖动（easy_drag 在高 DPI 下失效，改由原生拖动线程接管）
-- 折叠态 = 标题条 + 待确认速览（卡片宽 300）；展开态 = 完整话术区（卡片宽 368）
-- 窗口为透明 WebView：页面在窗口内自绘圆角卡片与投影（四周留边距），四角平滑无毛边
+- 默认紧凑态（卡片宽 320）= 标题条 + 工具条（企微/个微、采集会话、生成话术）+ 状态行；
+  展开态（卡片宽 420，最高 760）= 完整速览条、客户卡与话术区；生成话术时自动展开
+- 页面透明铺满整个窗口，圆角由 .app 的 CSS border-radius 自绘，原生桥在宿主窗体表面
+  画「白底 + 四角品红颜色键」圆角蒙版再启用分层颜色键，既抠掉圆角外侧露桌面、又让
+  卡片区域保持可点击/可拖动，不再预留透明投影边距，也不用 1-bit 窗口区域硬裁切
 视觉与《design-demos/悬浮窗-AI销售副驾.html》设计稿 1:1 对齐，并跟随主界面深浅色主题。
 
 与设计稿的两处实现差异（已与产品确认）：
@@ -65,10 +68,10 @@ html[data-theme="light"]{
   --ambient-warm:rgba(224,25,60,.05); --ambient-cool:rgba(110,140,255,.05);
   --win-shadow:0 14px 36px -12px rgba(15,18,34,.34),0 3px 10px rgba(15,18,34,.14);
 }
-html,body{height:100%}
+html,body{height:100%;background:transparent}
 body{
   font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-  /* 透明窗口：body 不画底色，圆角外与投影区域完全透明，露出桌面 */
+  /* 页面透明：圆角外露出透明像素，由 assist_window 的窗体颜色键抠掉默认灰底，桌面透出 */
   background:transparent;color:var(--ink);overflow:hidden;font-size:13px;line-height:1.55;
   transition:color .6s var(--ease-out);
   -webkit-font-smoothing:antialiased;
@@ -98,11 +101,13 @@ html[data-theme="light"] .rings i{border-color:rgba(26,28,37,.05)}
   background-size:200% 100%;animation:stripFlow 4s linear infinite}
 @keyframes stripFlow{0%{background-position:0 0}100%{background-position:200% 0}}
 
-/* ── 悬浮窗卡片（chrome 由透明原生窗口 + 页面自绘圆角投影提供） ──
-   窗口四周只留投影所需透明边距（launcher.py: X=12 顶=10 底=14），卡片圆角平滑带投影，
-   不再做 DWM / GDI RGN 窗口裁切（二值裁切圆角毛糙）。 */
-.app{position:absolute;left:12px;top:10px;right:12px;bottom:14px;display:flex;flex-direction:column;
-  overflow:hidden;cursor:grab;border-radius:18px;background:var(--bg);box-shadow:var(--win-shadow)}
+/* ── 悬浮窗卡片（窗口本身即卡片，页面 100% 铺满） ──
+   html/body 透明，圆角由 .app 用 CSS border-radius 自绘（WebView2 抗锯齿输出），
+   assist_window 再以颜色键把窗体默认灰底抠透明，圆角外直接露出桌面，
+   不再用 SetWindowRgn 硬裁切（1-bit 锯齿）。
+   border-radius 必须与 config.py 的 ASSIST_CORNER_RADIUS 保持一致。 */
+.app{position:absolute;inset:0;display:flex;flex-direction:column;
+  overflow:hidden;cursor:grab;background:var(--bg);border-radius:16px}
 .app button{cursor:pointer;font-family:inherit}
 .app:active{cursor:grabbing}
 
@@ -115,28 +120,28 @@ html[data-theme="light"] .rings i{border-color:rgba(26,28,37,.05)}
 .w-fold{margin-left:auto;width:24px;height:20px;border:0;border-radius:7px;background:transparent;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;transition:all .2s;flex:none;font-family:inherit}
 .w-fold:hover{background:var(--red-soft);color:var(--red)}
 .w-fold svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .45s var(--ease-spring)}
-.folded .w-fold svg{transform:rotate(180deg)}
+.app:not(.compact) .w-fold svg{transform:rotate(180deg)}
 
-/* 折叠态横条：待确认速览（点击可展开完整话术区） */
-.w-quick{display:flex;align-items:center;gap:8px;margin:0 12px;padding:7px 11px;border-radius:11px;white-space:nowrap;overflow:hidden;
-  background:var(--glass-2);border:1px solid var(--stroke);font-size:11.5px;color:var(--ink-2);flex:none;cursor:pointer;
-  opacity:0;transform:translateY(-6px);height:0;padding-top:0;padding-bottom:0;margin-bottom:0;
-  transition:opacity .25s var(--ease-out),transform .28s var(--ease-out),padding .28s var(--ease-out),margin .28s var(--ease-out)}
-.folded .w-quick{opacity:1;transform:none;height:auto;padding-top:7px;padding-bottom:7px;margin-bottom:10px}
+/* 展开态顶部横条：待确认速览（紧凑态不显示，整块主体随 .compact 隐藏） */
+.w-quick{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 11px;border-radius:11px;white-space:nowrap;overflow:hidden;
+  background:var(--glass-2);border:1px solid var(--stroke);font-size:11.5px;color:var(--ink-2);flex:none}
 .w-quick .qd{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1.4s infinite;flex:none}
 .w-quick b{color:var(--red);font-weight:740}
 .w-quick .qt{margin-left:auto;font-size:10px;color:var(--ink-3)}
 
-/* 主体：折叠/展开由窗口高度动画驱动，页面不做 max-height 二次动画 */
+/* 主体：仅展开态显示；紧凑态隐藏，窗口缩成只露标题条+工具条+状态行 */
 .w-body{flex:1;min-height:0;overflow:hidden}
-.w-in{height:100%;overflow-y:auto;padding:0 12px 33px}
+.compact .w-body{display:none}
+.w-in{height:100%;overflow-y:auto;padding:0 12px 12px}
+#content{display:flow-root}
 .w-in::-webkit-scrollbar{width:7px}
 .w-in::-webkit-scrollbar-track{background:transparent}
 .w-in::-webkit-scrollbar-thumb{background:rgba(120,132,158,.34);border-radius:7px;border:2px solid transparent;background-clip:padding-box}
 html.web .w-in{max-height:640px}
 
-/* 工具行 */
-.toolbar{display:flex;align-items:center;gap:6px;margin-bottom:9px}
+/* 工具行：紧凑态默认显示（企微/个微 + 采集会话 + 生成话术），固定不随主体滚动 */
+.w-tools{flex:none;padding:0 12px 6px}
+.toolbar{display:flex;align-items:center;gap:6px}
 .seg{display:flex;flex:none;background:var(--glass-2);border:1px solid var(--stroke);border-radius:10px;padding:2px}
 .seg button{border:0;background:transparent;color:var(--ink-3);font-size:11px;font-weight:640;padding:4.5px 11px;border-radius:8px;cursor:pointer;transition:all .2s var(--ease-spring);font-family:inherit}
 .seg button:hover{color:var(--ink)}
@@ -147,8 +152,8 @@ html.web .w-in{max-height:640px}
 .tbtn.primary:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 0 26px rgba(255,45,85,.6)}
 .tbtn:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none;filter:none}
 
-/* 状态行 + 客户行 */
-.w-status{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--ink-3);margin-bottom:5px;padding:0 2px;min-height:16px;line-height:1.45;word-break:break-all}
+/* 状态行（两种状态都可见，紧凑态也能看到采集/生成结果与报错） + 客户行 */
+.w-status{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--ink-3);margin:0;padding:0 14px 8px;min-height:16px;line-height:1.45;word-break:break-all}
 .w-status .sd{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);animation:pulse 2.2s infinite;flex:none}
 .w-status b{color:var(--ink-2);font-weight:640}
 .w-status.err .sd{background:var(--red)}
@@ -211,7 +216,7 @@ html.web .w-in{max-height:640px}
 </style>
 </head>
 <body>
-<div class="app" id="app">
+<div class="app compact" id="app">
   <div class="ambient">
     <div class="aurora"></div>
     <div class="rings"><i></i><i></i><i></i></div>
@@ -223,39 +228,43 @@ html.web .w-in{max-height:640px}
       <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
     </button>
   </div>
-  <div class="w-quick" id="quick">
-    <span class="qd"></span><span id="quickText">待确认 <b>0</b> 条</span>
-    <span class="qt">副驾值守中</span>
+  <div class="w-tools" id="tools">
+    <div class="toolbar">
+      <div class="seg">
+        <button id="ch-wecom" class="act">企微</button>
+        <button id="ch-wechat">个微</button>
+      </div>
+      <button id="capture" class="tbtn" style="margin-left:auto">采集会话</button>
+      <button id="suggest" class="tbtn primary">生成话术</button>
+    </div>
   </div>
-  <div class="w-body">
+  <div class="w-status" id="status"><span class="sd"></span><span id="statusText">打开客户聊天 → 采集 → 生成话术</span></div>
+  <div class="w-body" id="bodyWrap">
     <div class="w-in" id="body">
-      <div class="toolbar">
-        <div class="seg">
-          <button id="ch-wecom" class="act">企微</button>
-          <button id="ch-wechat">个微</button>
+      <div id="content">
+        <div class="w-quick" id="quick">
+          <span class="qd"></span><span id="quickText">待确认 <b>0</b> 条</span>
+          <span class="qt">副驾值守中</span>
         </div>
-        <button id="capture" class="tbtn" style="margin-left:auto">采集会话</button>
-        <button id="suggest" class="tbtn primary">生成话术</button>
+        <div class="w-cust" id="cust" style="display:none">
+          <span class="w-ava" id="custAva">?</span>
+          <span class="w-cn"><b id="custName">—</b><small id="custSub"></small></span>
+          <span class="w-temp" id="custTemp"><b id="tempVal">—</b><small id="tempLabel"></small></span>
+        </div>
+        <div id="list"></div>
       </div>
-      <div class="w-status" id="status"><span class="sd"></span><span id="statusText">打开客户聊天 → 采集 → 生成话术</span></div>
-      <div class="w-cust" id="cust" style="display:none">
-        <span class="w-ava" id="custAva">?</span>
-        <span class="w-cn"><b id="custName">—</b><small id="custSub"></small></span>
-        <span class="w-temp" id="custTemp"><b id="tempVal">—</b><small id="tempLabel"></small></span>
-      </div>
-      <div id="list"></div>
     </div>
   </div>
 </div>
 
 <script>
-  // 卡片 368 / 300（与设计稿一致）；窗口 = 卡片 + 四周投影透明边距（launcher.py 同源常量）
-  var EXPANDED_W = 368, FOLDED_W = 300, EXPANDED_H_CAP = 760;
-  var PAD_X = 12, PAD_T = 10, PAD_B = 14;
+  // 紧凑态 320 / 展开态 420（与 config.py 的 ASSIST_FOLDED_WIDTH / ASSIST_MAX_WIDTH 同源），
+  // 窗口即卡片，不预留投影透明边距；高度均按实际内容量出。
+  var EXPANDED_W = 420, COMPACT_W = 320, EXPANDED_H_CAP = 760;
 
   var channel = "wecom";
   var customerId = 0;
-  var expanded = true;
+  var expanded = false; // 默认紧凑小尺寸：只露标题条 + 渠道/采集/生成按钮 + 状态行
   var busy = false;
   var pendingId = 0;
   var variants = []; // [{label, style, text}]
@@ -269,6 +278,8 @@ html.web .w-in{max-height:640px}
   var suggestEl = document.getElementById("suggest");
   var foldEl = document.getElementById("fold");
   var custEl = document.getElementById("cust");
+  var toolsEl = document.getElementById("tools");
+  var contentEl = document.getElementById("content");
 
   function setStatus(text, kind) {
     statusTextEl.textContent = text || "";
@@ -301,27 +312,39 @@ html.web .w-in{max-height:640px}
   function setSize(w, h) {
     w = Math.round(w); h = Math.round(h);
     if (w === curW && h === curH) return;
-    curW = w; curH = h;
     var a = api();
     if (!a) { document.documentElement.classList.add("web"); return; }
+    curW = w; curH = h;
+    var fail = function () { if (curW === w && curH === h) { curW = 0; curH = 0; } };
     if (a.setSize) {
-      try { a.setSize(w, h); return; } catch (e) {}
+      try {
+        var p = a.setSize(w, h);
+        if (p && p.then) p.then(function (ok) { if (ok === false) fail(); }).catch(fail);
+        return;
+      } catch (e) {}
     }
     if (a.setWidth) { try { a.setWidth(w); } catch (e) {} }
     try { a.setHeight(h); } catch (e) {}
   }
 
-  // 计算当前状态应有的窗口尺寸（卡片内容 + 四周投影边距）
+  // 计算当前状态应有的窗口尺寸（窗口即卡片，按内容量高）
   var STRIP_H = 3; // 顶部流光条
+  function topHeight() {
+    // 紧凑/展开共用的固定顶部：流光条 + 标题栏 + 工具条 + 状态行
+    return STRIP_H
+      + document.getElementById("head").offsetHeight
+      + toolsEl.offsetHeight
+      + statusEl.offsetHeight;
+  }
   function targetSize() {
-    var head = STRIP_H + document.getElementById("head").offsetHeight;
-    var padV = PAD_T + PAD_B;
+    var topH = Math.round(topHeight());
     if (expanded) {
-      var h = Math.min(EXPANDED_H_CAP + padV, Math.max(150 + padV, head + document.getElementById("body").scrollHeight + 2 + padV));
-      return [EXPANDED_W + PAD_X * 2, h];
+      // 展开态：放大窗口展示速览条/客户卡/建议话术，按内容延展，最高 760
+      var h = Math.min(EXPANDED_H_CAP, Math.max(170, topH + contentEl.offsetHeight + 12 + 2));
+      return [EXPANDED_W, h];
     }
-    var quickH = document.getElementById("quick").offsetHeight;
-    return [FOLDED_W + PAD_X * 2, Math.max(100 + padV, head + (quickH ? quickH + 10 : 0) + 2 + padV)];
+    // 紧凑态：只显示顶部固定条，窗口保持小尺寸
+    return [COMPACT_W, Math.max(80, topH)];
   }
 
   // 内容尺寸变化（状态行/话术卡增删）后同步一次窗口高度
@@ -349,9 +372,9 @@ html.web .w-in{max-height:640px}
 
   function setExpanded(value) {
     expanded = Boolean(value);
-    appEl.classList.toggle("folded", !expanded);
+    appEl.classList.toggle("compact", !expanded);
     foldEl.title = expanded ? "收起话术" : "展开话术";
-    if (!expanded) updateQuick();
+    if (expanded) updateQuick();
     var s = targetSize();
     animateTo(s[0], s[1], 220);
   }
@@ -397,7 +420,7 @@ html.web .w-in{max-height:640px}
   }
 
   (function waitNative() {
-    setExpanded(true); // 默认展开：直接展示企微/个微/采集会话/生成话术工具条
+    setExpanded(false); // 默认启动为紧凑小尺寸，只露工具条；展开后才显示建议话术等更多信息
     if (bindNative()) return;
     window.addEventListener("pywebviewready", bindNative);
     var tries = 0;
@@ -478,7 +501,7 @@ html.web .w-in{max-height:640px}
   }
 
   function updateQuick() {
-    fetch("/api/state").then(function (r) { return r.json(); }).then(function (s) {
+    fetch("/api/assist/quick").then(function (r) { return r.json(); }).then(function (s) {
       var list = (s && s.pending) || [];
       renderQuick(list);
     }).catch(function () {});
@@ -495,7 +518,7 @@ html.web .w-in{max-height:640px}
   function setChannel(value) {
     if (value === channel) return;
     syncChannel(value);
-    // 换渠道等于换一个客户会话：清空已有话术，保持展开以继续显示工具条
+    // 换渠道等于换一个客户会话：清空已有话术，保持当前紧凑/展开状态
     customerId = 0;
     pendingId = 0;
     variants = [];
@@ -527,6 +550,7 @@ html.web .w-in{max-height:640px}
     document.getElementById("custAva").textContent = name.charAt(0).toUpperCase() || "?";
     document.getElementById("custName").textContent = name;
     var sub = info.channelLabel || "";
+    if (info.account) sub += (sub ? " · 账号 " : "账号 ") + info.account;
     if (info.stage) sub += (sub ? " · " : "") + info.stage;
     document.getElementById("custSub").textContent = sub;
     var t = Number(info.temperature) || 0;
@@ -581,6 +605,15 @@ html.web .w-in{max-height:640px}
     var guard = (data && data.guard) || {};
     var level = guardLevel(guard.decision);
     listEl.innerHTML = "";
+    var llm = (data && data.llm) || {};
+    if (llm.fake) {
+      var fakeEl = document.createElement("div");
+      fakeEl.className = "warn";
+      fakeEl.innerHTML = "<svg viewBox=\"0 0 24 24\"><path d=\"M12 3l9 17H3z\"/><path d=\"M12 10v4M12 17h.01\"/></svg>" +
+        "<span>当前未接通真实模型（" + escapeHtml(llm.fallback_reason || "演示模式") +
+        "），以下为演示模板话术，不是基于真实会话生成。请到主界面配置模型 API 后重启软件。</span>";
+      listEl.appendChild(fakeEl);
+    }
     renderGuardNote(guard);
     if (!variants.length) {
       var box = document.createElement("div");
@@ -589,6 +622,7 @@ html.web .w-in{max-height:640px}
       var note = errs.length ? escapeHtml(errs.join("；")) : "可先在主界面完善业务资料";
       box.innerHTML = "<div class='dot'>!</div>没有生成可用话术<span class='note'>" + note + "</span>";
       listEl.appendChild(box);
+      applySize();
       return;
     }
     variants.forEach(function (item, index) {
@@ -798,6 +832,7 @@ html.web .w-in{max-height:640px}
     var customer = data.customer || {};
     renderCustomer({
       name: String(customer.display_name || ""),
+      account: String(customer.account || ""),
       stage: String(customer.stage || ""),
       channelLabel: channel === "wechat" ? "个微" : "企微",
       temperature: Number(customer.temperature) || 0
@@ -853,11 +888,11 @@ html.web .w-in{max-height:640px}
       // 再按最新识别出的客户生成（避免切换客户后仍给上一个客户生成）。
       setStatus("正在采集当前聊天窗口…");
       if (!await capture(true)) {
-        setExpanded(false);
+        // 失败不自动收起/展开：状态行在紧凑态也可见，保留工具条方便重试
         return;
       }
       setStatus("正在生成话术…");
-      setExpanded(true);
+      setExpanded(true); // 生成阶段放大窗口，展示建议话术与客户信息
       var res = await fetch("/api/assist/suggest", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
@@ -866,7 +901,6 @@ html.web .w-in{max-height:640px}
       var data = await res.json();
       if (!data.ok) {
         setStatus(data.error || "话术生成失败", "err");
-        setExpanded(false);
         return;
       }
       var list = data.variants || [];
@@ -874,6 +908,7 @@ html.web .w-in{max-height:640px}
       pendingId = Number(data.pending_id) || 0;
       renderCustomer({
         name: String(customer.display_name || ""),
+        account: String(customer.account || ""),
         stage: String(customer.stage || ""),
         channelLabel: channel === "wechat" ? "个微" : "企微",
         temperature: Number(customer.temperature) || 0
@@ -890,7 +925,6 @@ html.web .w-in{max-height:640px}
       settleSize();
     } catch (err) {
       setStatus("请求失败：" + err, "err");
-      setExpanded(false);
     } finally {
       suggestEl.disabled = false;
       busy = false;
@@ -902,10 +936,6 @@ html.web .w-in{max-height:640px}
   captureEl.addEventListener("click", onCapture);
   suggestEl.addEventListener("click", onGenerate);
   foldEl.addEventListener("click", function () { setExpanded(!expanded); });
-  // 折叠态点速览条直接展开话术区
-  document.getElementById("quick").addEventListener("click", function () {
-    if (!expanded) setExpanded(true);
-  });
 
   // 调试/截图钩子：/assist#dark / #light / #expanded / #demo（可组合 #dark-expanded-demo）
   (function handleHash() {

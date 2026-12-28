@@ -207,6 +207,7 @@ def build_context_pack(
             "name": channel or "unknown",
             "feature": CHANNEL_FEATURES.get(channel, CHANNEL_FEATURES["unknown"]),
             "customer_key": mapping.get("customer_key") or "",
+            "account": session.get("account") or mapping.get("account") or "",
             "display_name": mapping.get("display_name") or session.get("display_name") or "",
             "confirmed": bool(mapping.get("confirmed")),
             "sources": sources,

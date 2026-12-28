@@ -180,12 +180,31 @@ class CustomerAnalyzer:
         }
 
     def view(self, customer_id: int, *, now: datetime | None = None) -> dict[str, Any]:
-        """页面首屏：有结论直接返回，没有就现算一次。"""
+        """读取已保存的客户分析结论；不会自动调用模型生成或刷新。
+
+        首次生成 / 刷新必须由用户点击「重新分析」或提交补充信息触发（refresh）。
+        """
         cid = int(customer_id)
+        pack = build_context_pack(
+            self.store, self.config, cid, now=now or datetime.now()
+        )
         rec = self.store.get_analysis(cid)
         if not rec:
-            return self.refresh(cid, reason="init", now=now)
-        pack = build_context_pack(self.store, self.config, cid, now=now or datetime.now())
+            return {
+                "summary": "",
+                "detail": {},
+                "labels": ANALYSIS_LABELS,
+                "pack": pack,
+                "reason": "not_generated",
+                "updated_at": "",
+                "stale": False,
+            }
+        current_messages = int(self.store.message_counts().get(cid, 0))
+        current_notes = int(self.store.count_notes(cid))
+        stale = (
+            int(rec.get("messages") or 0) != current_messages
+            or int(rec.get("notes") or 0) != current_notes
+        )
         return {
             "summary": rec.get("summary") or "",
             "detail": rec.get("detail") or {},
@@ -193,6 +212,7 @@ class CustomerAnalyzer:
             "pack": pack,
             "reason": "cached",
             "updated_at": rec.get("updated_at") or "",
+            "stale": stale,
         }
 
     # ---------------- 内部 ----------------

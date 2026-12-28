@@ -13,9 +13,13 @@ SetWindowPos），高 DPI 下窗口只会僵在原处，因此悬浮窗关闭 ea
 页面按住空白处触发本模块的原生拖动线程（GetAsyncKeyState + GetCursorPos +
 SetWindowPos 轮询），不依赖系统非客户区模态循环。
 
-圆角：不再做 DWM / GDI RGN 窗口裁切（GDI 二值裁切没有抗锯齿，圆角毛糙，
-还会出现“直角边框”观感）。窗口以 transparent=True 创建（WebView2 透明背景），
-由页面自绘带圆角和投影的卡片，四角平滑且支持阴影。
+窗口造型：曾试图用 GDI 圆角窗口区域（SetWindowRgn）裁切四角，但区域裁切是
+1-bit 硬边，Win10 上锯齿明显。改为透明 WebView2 + 窗体颜色键圆角蒙版：宿主窗体
+表面画成白色圆角底（四角外侧涂成品红颜色键），页面 html/body 透明、卡片 .app
+自绘 border-radius，圆角边缘由 WebView2 的抗锯齿像素平滑过渡。
+注意不能把整个窗体表面都涂成颜色键：分层窗口按窗体表面做命中测试，整窗都是
+颜色键时整扇悬浮窗都会鼠标穿透（点不到、拖不动）。只让四角外侧保持颜色键，
+卡片区域为普通不透明像素，点击与原生拖动才会正常命中。
 """
 
 from __future__ import annotations
@@ -25,8 +29,24 @@ import threading
 import time
 from typing import Any
 
+# 圆角蒙版：宿主表面白底 + 四角品红颜色键。品红的 R/B 同为 0xFF，COLORREF
+# (0x00BBGGRR) 与 RGB 数值恰好一致，不会踩到字节序坑；页面配色也不会用到它。
+_COLOR_KEY = 0x00FF00FF
+try:
+    from .config import ASSIST_CORNER_RADIUS as _CORNER_RADIUS
+except Exception:  # noqa: BLE001
+    _CORNER_RADIUS = 16
+_GWL_EXSTYLE = -20
+_WS_EX_LAYERED = 0x00080000
+_LWA_COLORKEY = 0x00000001
+_NULL_PEN = 8  # GetStockObject(NULL_PEN)
+_CHROME_WATCH_SECONDS = 20.0
+_CHROME_WATCH_INTERVAL = 0.12
+_CHROME_WATCH_IDLE_INTERVAL = 0.4
+
 _window: Any = None
 _user32: Any = None
+_gdi: Any = None
 _last_geo: tuple[int, int, int, int] | None = None  # 上次物理几何 (l, t, w, h)
 
 _SW_HIDE = 0
@@ -50,6 +70,64 @@ def register(window: Any) -> None:
     _window = window
     _user32 = None
     _last_geo = None
+    # 启动阶段窗口会先隐藏、导航开始后才由 pywebview 显示；后台盯一会儿句柄，
+    # 句柄一出现就套上颜色键，避免首帧露出窗体灰底或方角。
+    threading.Thread(
+        target=_chrome_watch, args=(window,), daemon=True, name="assist-chrome"
+    ).start()
+
+
+def _white_backcolor(window: Any) -> None:
+    """尽量把 Form 底色设成白色，避免窗体重绘时把蒙版擦回默认灰底。"""
+    try:
+        from System.Drawing import Color  # type: ignore[import-not-found]
+
+        native = getattr(window, "native", None)
+        if native is not None and str(native.BackColor) != "Color [White]":
+            native.BackColor = Color.White
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _refresh_mask(hwnd: int) -> bool:
+    """重画圆角蒙版并重新套上颜色键，返回颜色键是否生效。"""
+    _paint_round_mask(hwnd)
+    return _apply_color_key(hwnd)
+
+
+def _chrome_watch(window: Any) -> None:
+    # 启动后高频盯 20 秒，之后降到低频常驻：窗体被系统/主题触发 WM_PAINT 时
+    # 会把蒙版擦回白底，常驻检查能在后台把四角品红补回来，避免圆角退化成方角。
+    fast_until = time.monotonic() + _CHROME_WATCH_SECONDS
+    styled = 0
+    last_size: tuple[int, int] | None = None
+    while _window is window:
+        try:
+            hwnd = _hwnd(window)
+        except Exception:  # noqa: BLE001
+            hwnd = 0
+        if hwnd:
+            if hwnd != styled:
+                _white_backcolor(window)
+                styled = hwnd
+                last_size = None
+            try:
+                size = _client_size(hwnd)
+            except Exception:  # noqa: BLE001
+                size = None
+            state = _corner_state(hwnd)
+            # 尺寸变化（含首个有效尺寸）或表面被重绘回白/灰时补画蒙版；
+            # 读不到角落像素（state=None）也按需重画，宁可多画一次。
+            if size != last_size or state is not True:
+                if _refresh_mask(hwnd):
+                    last_size = size
+            else:
+                # 窗口显示/隐藏时 pywebview 可能改写分层属性，保持颜色键生效
+                _apply_color_key(hwnd)
+        now = time.monotonic()
+        time.sleep(
+            _CHROME_WATCH_INTERVAL if now < fast_until else _CHROME_WATCH_IDLE_INTERVAL
+        )
 
 
 def get() -> Any:
@@ -114,6 +192,8 @@ def _is_visible(user32: Any, hwnd: int) -> bool:
 
 def _toggle_native(user32: Any, hwnd: int, enabled: bool) -> None:
     handle = ctypes.c_void_p(hwnd)
+    if enabled:
+        _refresh_mask(hwnd)
     try:
         # 显示时不抢焦点：悬浮窗常驻桌面，激活会打断用户正在操作的聊天窗口
         code = _SW_SHOW_NO_ACTIVATE if enabled else _SW_HIDE
@@ -121,6 +201,7 @@ def _toggle_native(user32: Any, hwnd: int, enabled: bool) -> None:
     except Exception:  # noqa: BLE001
         return
     if enabled:
+        _refresh_mask(hwnd)
         try:
             user32.SetWindowPos(
                 handle,
@@ -204,6 +285,27 @@ def _geometry() -> Any:
     if user32 is None or _geo is not None:
         return _geo
     try:
+        get_style = getattr(user32, "GetWindowLongPtrW", None)
+        set_style = getattr(user32, "SetWindowLongPtrW", None)
+        if get_style and set_style:
+            get_style.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            get_style.restype = ctypes.c_longlong
+            set_style.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_longlong]
+            set_style.restype = ctypes.c_longlong
+        else:
+            get_style = user32.GetWindowLongW
+            set_style = user32.SetWindowLongW
+            get_style.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            get_style.restype = ctypes.c_long
+            set_style.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
+            set_style.restype = ctypes.c_long
+        user32.SetLayeredWindowAttributes.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint,
+            ctypes.c_ubyte,
+            ctypes.c_uint,
+        ]
+        user32.SetLayeredWindowAttributes.restype = ctypes.c_bool
         user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RECT)]
         user32.GetWindowRect.restype = ctypes.c_bool
         user32.GetCursorPos.argtypes = [ctypes.POINTER(_POINT)]
@@ -231,10 +333,202 @@ def _geometry() -> Any:
         user32.MonitorFromWindow.restype = ctypes.c_void_p
         user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MONITORINFO)]
         user32.GetMonitorInfoW.restype = ctypes.c_bool
+        user32.GetClientRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RECT)]
+        user32.GetClientRect.restype = ctypes.c_bool
+        user32.GetDC.argtypes = [ctypes.c_void_p]
+        user32.GetDC.restype = ctypes.c_void_p
+        user32.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.ReleaseDC.restype = ctypes.c_int
+        # FillRect 属于 user32（不是 gdi32）
+        user32.FillRect.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(_RECT),
+            ctypes.c_void_p,
+        ]
+        user32.FillRect.restype = ctypes.c_int
     except Exception:  # noqa: BLE001
         return None
     _geo = user32
     return user32
+
+
+def _gdi32() -> Any:
+    """返回配置好签名、可用于窗体表面绘制的 gdi32；不可用时为 None。"""
+    global _gdi
+    if _gdi is not None:
+        return _gdi
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return None
+    if not _geometry():
+        return None
+    try:
+        gdi32 = windll.gdi32
+        gdi32.CreateSolidBrush.argtypes = [ctypes.c_uint]
+        gdi32.CreateSolidBrush.restype = ctypes.c_void_p
+        gdi32.GetStockObject.argtypes = [ctypes.c_int]
+        gdi32.GetStockObject.restype = ctypes.c_void_p
+        gdi32.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        gdi32.SelectObject.restype = ctypes.c_void_p
+        gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+        gdi32.DeleteObject.restype = ctypes.c_bool
+        gdi32.Ellipse.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+        ]
+        gdi32.Ellipse.restype = ctypes.c_bool
+        gdi32.GetPixel.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        gdi32.GetPixel.restype = ctypes.c_uint
+    except Exception:  # noqa: BLE001
+        return None
+    _gdi = gdi32
+    return gdi32
+
+
+def _client_size(hwnd: int) -> tuple[int, int] | None:
+    """客户区宽高（物理像素），读不到时为 None。"""
+    user32 = _geometry()
+    if not (user32 and hwnd):
+        return None
+    box = _RECT()
+    if not user32.GetClientRect(ctypes.c_void_p(hwnd), ctypes.byref(box)):
+        return None
+    return int(box.right - box.left), int(box.bottom - box.top)
+
+
+def _paint_round_mask(hwnd: int) -> bool:
+    """在宿主窗体表面画圆角蒙版：白底，四角外侧涂成品红颜色键。
+
+    白底覆盖整个客户区，保证卡片范围内不是颜色键，鼠标点击/拖动能命中；
+    四角品红方块内再画白色内圆（半径 R-inset），只让圆角弧线外侧与弧边
+    约 inset 像素的环带保持品红。WebView2 里卡片 .app 的 border-radius 抗锯齿
+    像素叠在品红上/旁，抠掉后露出桌面，避免出现 1-bit 硬锯齿或白边。
+    每次窗口尺寸变化后都要重画（矩形已按新尺寸铺开）。
+    """
+    user32 = _geometry()
+    gdi32 = _gdi32()
+    if not (user32 and gdi32 and hwnd):
+        return False
+    dc = None
+    old_brush = old_pen = None
+    white = magenta = None
+    try:
+        dc = user32.GetDC(ctypes.c_void_p(hwnd))
+        if not dc:
+            return False
+        box = _RECT()
+        if not user32.GetClientRect(ctypes.c_void_p(hwnd), ctypes.byref(box)):
+            return False
+        width = int(box.right - box.left)
+        height = int(box.bottom - box.top)
+        if width < 2 or height < 2:
+            return False
+        scale = _dpi_scale(hwnd) or 1.0
+        radius = max(4, int(round(_CORNER_RADIUS * scale)))
+        radius = min(radius, width // 2, height // 2)
+        inset = max(1, int(round(2 * scale)))
+        inner = radius - inset
+        white = gdi32.CreateSolidBrush(0x00FFFFFF)
+        magenta = gdi32.CreateSolidBrush(_COLOR_KEY)
+        pen = gdi32.GetStockObject(_NULL_PEN)
+        if not (white and magenta and pen):
+            return False
+        old_brush = gdi32.SelectObject(dc, white)
+        old_pen = gdi32.SelectObject(dc, pen)
+        full = _RECT(0, 0, width, height)
+        user32.FillRect(dc, ctypes.byref(full), white)
+        corners = (
+            (0, 0),
+            (width - radius, 0),
+            (0, height - radius),
+            (width - radius, height - radius),
+        )
+        for cx, cy in corners:
+            square = _RECT(cx, cy, cx + radius, cy + radius)
+            user32.FillRect(dc, ctypes.byref(square), magenta)
+        if inner > 0:
+            gdi32.SelectObject(dc, white)
+            for px, py in (
+                (radius, radius),
+                (width - radius, radius),
+                (radius, height - radius),
+                (width - radius, height - radius),
+            ):
+                gdi32.Ellipse(dc, px - inner, py - inner, px + inner, py + inner)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+    finally:
+        try:
+            if dc:
+                if old_brush is not None:
+                    gdi32.SelectObject(dc, old_brush)
+                if old_pen is not None:
+                    gdi32.SelectObject(dc, old_pen)
+                for obj in (white, magenta):
+                    if obj:
+                        gdi32.DeleteObject(obj)
+                user32.ReleaseDC(ctypes.c_void_p(hwnd), dc)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _corner_state(hwnd: int) -> bool | None:
+    """读取宿主表面左上角像素判断蒙版是否还在：True 已涂键，False 被重绘，None 读不到。"""
+    user32 = _geometry()
+    gdi32 = _gdi32()
+    if not (user32 and gdi32 and hwnd):
+        return None
+    dc = None
+    try:
+        dc = user32.GetDC(ctypes.c_void_p(hwnd))
+        if not dc:
+            return None
+        pixel = int(gdi32.GetPixel(dc, 1, 1))
+        if pixel == 0xFFFFFFFF:  # CLR_INVALID
+            return None
+        return pixel == _COLOR_KEY
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        if dc:
+            try:
+                user32.ReleaseDC(ctypes.c_void_p(hwnd), dc)
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def _apply_color_key(hwnd: int) -> bool:
+    """给窗口加上 WS_EX_LAYERED 并启用圆角蒙版的颜色键透明。
+
+    宿主窗体表面已由 _paint_round_mask 画成白底 + 四角品红，这里只设置颜色键；
+    品红像素抠成透明露出桌面，白色卡片范围内的像素保留并正常参与鼠标命中。
+    """
+    user32 = _geometry()
+    if not (user32 and hwnd):
+        return False
+    try:
+        handle = ctypes.c_void_p(hwnd)
+        get_style = getattr(user32, "GetWindowLongPtrW", None) or user32.GetWindowLongW
+        set_style = getattr(user32, "SetWindowLongPtrW", None) or user32.SetWindowLongW
+        style = int(get_style(handle, _GWL_EXSTYLE))
+        if not (style & _WS_EX_LAYERED):
+            set_style(handle, _GWL_EXSTYLE, style | _WS_EX_LAYERED)
+        return bool(
+            user32.SetLayeredWindowAttributes(handle, _COLOR_KEY, 0, _LWA_COLORKEY)
+        )
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ensure_chrome() -> None:
+    """窗口显示/尺寸变化/页面就绪时刷新圆角蒙版与颜色键。"""
+    hwnd = _hwnd_or_zero()
+    if hwnd:
+        _refresh_mask(hwnd)
 
 
 def _dpi_scale(hwnd: int) -> float:
@@ -376,6 +670,7 @@ def set_content_size(css_w: int, css_h: int) -> bool:
     右缘超出工作区整体左移；底部超出工作区整体上移。
     几何与上次完全一致时跳过 SetWindowPos（避免动画期间无意义的重排闪烁）。
     """
+    global _last_geo
     hwnd = _hwnd_or_zero()
     if not hwnd:
         return False
@@ -386,9 +681,8 @@ def set_content_size(css_w: int, css_h: int) -> bool:
         box = _rect(user32, hwnd)
         if not box:
             return False
-        scale = _dpi_scale(hwnd)
-        width = max(1, int(round(int(css_w) * scale)))
-        height = max(1, int(round(int(css_h) * scale)))
+        width = max(1, int(round(int(css_w) * _dpi_scale(hwnd))))
+        height = max(1, int(round(int(css_h) * _dpi_scale(hwnd))))
         left, top, right, bottom = box
         area = _monitor_work_area(user32, hwnd)
         if area:
@@ -410,6 +704,8 @@ def set_content_size(css_w: int, css_h: int) -> bool:
             height,
             _SWP_NOZORDER | _SWP_NOACTIVATE,
         )
+        # 尺寸变了，圆角蒙版要按新客户区重画，再重新套颜色键
+        _refresh_mask(hwnd)
         return True
     except Exception:  # noqa: BLE001
         return False
@@ -427,7 +723,8 @@ def set_content_height(css_px: int) -> bool:
         box = _rect(user32, hwnd)
         if not box:
             return False
-        return set_content_size(box[2] - box[0], css_px)
+        scale = _dpi_scale(hwnd) or 1.0
+        return set_content_size(int(round((box[2] - box[0]) / scale)), css_px)
     except Exception:  # noqa: BLE001
         return False
 
@@ -444,7 +741,8 @@ def set_content_width(css_px: int) -> bool:
         box = _rect(user32, hwnd)
         if not box:
             return False
-        return set_content_size(css_px, box[3] - box[1])
+        scale = _dpi_scale(hwnd) or 1.0
+        return set_content_size(css_px, int(round((box[3] - box[1]) / scale)))
     except Exception:  # noqa: BLE001
         return False
 
@@ -468,10 +766,7 @@ def window_size() -> tuple[int, int]:
 
 
 def prepare() -> str:
-    """页面就绪后由悬浮窗调用一次：同步当前几何缓存。
-
-    圆角由页面在透明窗口上自绘，这里不再做 DWM / RGN 裁切，返回空串。
-    """
+    """页面就绪后由悬浮窗调用一次：同步几何缓存并确保颜色键生效，返回空串。"""
     hwnd = _hwnd_or_zero()
     user32 = _geometry()
     if hwnd and user32:
@@ -479,7 +774,10 @@ def prepare() -> str:
             box = _rect(user32, hwnd)
             if box:
                 global _last_geo
-                _last_geo = (box[0], box[1], box[2] - box[0], box[3] - box[1])
+                width = box[2] - box[0]
+                height = box[3] - box[1]
+                _last_geo = (box[0], box[1], width, height)
+                _refresh_mask(hwnd)
         except Exception:  # noqa: BLE001
             pass
     return ""
@@ -488,7 +786,7 @@ def prepare() -> str:
 class AssistBridge:
     """暴露给悬浮窗页面的原生桥（pywebview js_api）。
 
-    只允许四类操作：标题栏拖动、按内容伸缩、套用圆角、回读尺寸，不触碰业务数据。
+    只允许三类操作：标题栏拖动、按内容伸缩、回读尺寸，不触碰业务数据。
     """
 
     def startDrag(self) -> bool:

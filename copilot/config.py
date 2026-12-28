@@ -157,24 +157,26 @@ class WeComConfig:
 
 # 悬浮窗是贴边常驻的小工具，尺寸必须受约束：历史版本默认 380×560 明显过大，
 # 且会把旧尺寸固化进用户配置，因此读写两侧都做上下限归一。
-# 折叠态只保留「标题条 + 待确认速览」，展开态向下延展到完整话术区；
-# 高度/宽度由页面通过原生桥控制（展开 368 / 折叠 300），用户不能手动拉伸。
-ASSIST_MIN_WIDTH = 240
-ASSIST_MAX_WIDTH = 368
-ASSIST_FOLDED_WIDTH = 300
-ASSIST_COLLAPSED_HEIGHT = 100
+# 默认启动为紧凑态，只显示「标题条 + 企微/个微/采集会话/生成话术」工具条；
+# 展开后放大窗口显示待确认速览、客户卡与建议话术；用户不能手动拉伸。
+ASSIST_MIN_WIDTH = 280
+ASSIST_MAX_WIDTH = 420
+ASSIST_FOLDED_WIDTH = 320
+ASSIST_COLLAPSED_HEIGHT = 96
 ASSIST_EXPANDED_HEIGHT = 760
-ASSIST_MIN_HEIGHT = ASSIST_COLLAPSED_HEIGHT
+ASSIST_MIN_HEIGHT = 72
 ASSIST_MAX_HEIGHT = ASSIST_EXPANDED_HEIGHT
-ASSIST_DEFAULT_WIDTH = 300
+ASSIST_DEFAULT_WIDTH = ASSIST_FOLDED_WIDTH
 ASSIST_DEFAULT_HEIGHT = ASSIST_COLLAPSED_HEIGHT
 
-# 透明窗口方案：页面在窗口内自绘圆角卡片，卡片四周只保留投影所需的透明边距。
-# 窗口尺寸 = 卡片尺寸 + 边距；assist_ui.py 里的 JS 常量必须与此保持一致。
-# 卡片内部的底部留白由 assist_ui.py 的 .w-in 内边距控制，与顶部标题区等高。
-ASSIST_FRAME_PAD_X = 12
-ASSIST_FRAME_PAD_TOP = 10
-ASSIST_FRAME_PAD_BOTTOM = 14
+# 窗口即卡片：悬浮窗本身与页面卡片尺寸一致，四周不留透明投影边距。
+# 页面透明背景 + .app 自绘圆角，再由 assist_window 给原生窗口设置颜色键
+# 把圆角外的窗体默认灰底抠成透明，圆角边缘因此是抗锯齿平滑过渡。
+ASSIST_FRAME_PAD_X = 0
+ASSIST_FRAME_PAD_TOP = 0
+ASSIST_FRAME_PAD_BOTTOM = 0
+# 四角圆角半径（CSS px）：必须与 assist_ui.py 里 .app 的 border-radius 保持一致。
+ASSIST_CORNER_RADIUS = 16
 
 
 def clamp_assist_size(width: Any, height: Any) -> tuple[int, int]:

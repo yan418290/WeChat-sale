@@ -225,25 +225,26 @@ def _attach_assist_window(webview, url: str, cfg, config_path: str | None) -> No
         from copilot.assist_window import AssistBridge, register
         from copilot.config import (
             ASSIST_COLLAPSED_HEIGHT,
+            ASSIST_FOLDED_WIDTH,
             ASSIST_FRAME_PAD_BOTTOM,
             ASSIST_FRAME_PAD_TOP,
             ASSIST_FRAME_PAD_X,
-            clamp_assist_size,
+            ASSIST_MIN_HEIGHT,
+            ASSIST_MIN_WIDTH,
         )
 
         assist_cfg = cfg.assist
-        # 历史配置里存过 380×560 / 330×460 这类超大值：折叠态一律回到设计高度，
-        # 话术区只在点击「生成话术」后由页面按需向下延展，不作为持久尺寸。
-        # clamp 收敛的是卡片尺寸；窗口在卡片四周多留一圈透明边距渲染投影。
-        width, _stored = clamp_assist_size(assist_cfg.width, assist_cfg.height)
-        width += ASSIST_FRAME_PAD_X * 2
+        # 默认启动为紧凑态（小尺寸只露标题条 + 渠道/采集/生成按钮）：固定用紧凑宽度，
+        # 高度先取紧凑初始值，页面就绪后再按实际内容量高微调；展开后的尺寸由页面
+        # 通过原生桥控制，属于临时状态，不作为持久尺寸写回。
+        width = ASSIST_FOLDED_WIDTH + ASSIST_FRAME_PAD_X * 2
         height = ASSIST_COLLAPSED_HEIGHT + ASSIST_FRAME_PAD_TOP + ASSIST_FRAME_PAD_BOTTOM
         if (int(assist_cfg.width), int(assist_cfg.height)) != (
-            width - ASSIST_FRAME_PAD_X * 2,
-            height - ASSIST_FRAME_PAD_TOP - ASSIST_FRAME_PAD_BOTTOM,
+            ASSIST_FOLDED_WIDTH,
+            ASSIST_COLLAPSED_HEIGHT,
         ):
-            assist_cfg.width = width - ASSIST_FRAME_PAD_X * 2
-            assist_cfg.height = height - ASSIST_FRAME_PAD_TOP - ASSIST_FRAME_PAD_BOTTOM
+            assist_cfg.width = ASSIST_FOLDED_WIDTH
+            assist_cfg.height = ASSIST_COLLAPSED_HEIGHT
             if config_path:
                 try:
                     cfg.save(config_path)
@@ -257,9 +258,9 @@ def _attach_assist_window(webview, url: str, cfg, config_path: str | None) -> No
             height=height,
             x=int(assist_cfg.x),
             y=int(assist_cfg.y),
-            # 不传 min_size：无边框窗口的宽高完全由页面按折叠/展开态用原生
-            # SetWindowPos 驱动，而 MinimumSize 会被 WM_GETMINMAXINFO 夹回去，
-            # 折叠态按内容量出的高度就永远缩不下去。
+            # pywebview 默认 min_size=(200,100)，会把紧凑态按内容量出的高度夹回 100，
+            # 这里给到允许的最小卡片尺寸，由页面按实际内容量高。
+            min_size=(ASSIST_MIN_WIDTH, ASSIST_MIN_HEIGHT),
             frameless=True,
             # easy_drag 会把位移增量当成绝对坐标交给 window.move，高 DPI 下窗口
             # 拖不动；改由页面标题栏调用 AssistBridge.startDrag 走原生拖动循环。
@@ -267,14 +268,32 @@ def _attach_assist_window(webview, url: str, cfg, config_path: str | None) -> No
             js_api=AssistBridge(),
             on_top=True,
             resizable=False,
-            # 透明背景：圆角与投影全部由页面自绘，避免 GDI 裁切的毛边圆角；
-            # WebView2 透明背景时 DWM 直角阴影会露出方框，必须关闭。
+            # 透明 WebView 让页面自绘抗锯齿圆角；窗体默认灰底由 assist_window
+            # 以颜色键（LWA_COLORKEY）抠成透明，圆角外直接露出桌面，不再用
+            # SetWindowRgn 硬裁切（1-bit 锯齿）。
             transparent=True,
             shadow=False,
             hidden=not bool(assist_cfg.enabled),
             text_select=True,
         )
         register(assist)
+
+        def _on_assist_shown(*_args) -> None:
+            try:
+                from copilot.assist_window import apply_visibility, ensure_chrome
+
+                ensure_chrome()
+                # 透明窗口在导航开始时会被 pywebview 无条件 Show/Activate：
+                # 若用户配置为关闭态，显示瞬间要再隐藏回去，避免启动时闪出。
+                if not bool(assist_cfg.enabled):
+                    apply_visibility(False)
+            except Exception:  # noqa: BLE001
+                pass
+
+        try:
+            assist.events.shown += _on_assist_shown
+        except Exception:  # noqa: BLE001
+            pass
 
         if config_path:
             _persist_timer: threading.Timer | None = None
@@ -406,8 +425,7 @@ def main() -> int:
         cfg = prepare_config(base, home)
 
         from copilot.channels import build_channels
-        from copilot.heartbeat import Heartbeat
-        from copilot.notify import Notifier, desktop_alert
+        from copilot.notify import Notifier
         from copilot.orchestration import Orchestrator
         from copilot.workbench import Workbench
 
@@ -441,7 +459,6 @@ def main() -> int:
         orchestrator = Orchestrator(cfg, notifier=Notifier(cfg))
         for adapter in build_channels(cfg):
             orchestrator.register_channel(adapter)
-        heartbeat = Heartbeat(cfg, orchestrator.store, Notifier(cfg))
         workbench = Workbench(
             cfg,
             orchestrator,
@@ -456,37 +473,10 @@ def main() -> int:
             target=server.serve_forever, daemon=True, name="copilot-http"
         ).start()
 
-        def loop() -> None:
-            first_tick = True
-            while not stop.is_set():
-                result: dict = {}
-                try:
-                    result = orchestrator.run_once() or {}
-                except Exception as exc:
-                    print(f"[巡检] 消息处理异常：{exc}")
-                    desktop_alert(
-                        "巡检异常", f"消息处理异常：{exc}", key="run_once", throttle_seconds=300
-                    )
-                try:
-                    # 首轮跳过渠道健康检查：渠道连接按需建立，启动即探测只会误报
-                    _notify_collection_failures(
-                        orchestrator,
-                        list(result.get("errors") or []),
-                        check_channels=not first_tick,
-                    )
-                except Exception:  # noqa: BLE001 - 提示失败不影响巡检
-                    pass
-                first_tick = False
-                try:
-                    heartbeat.run()
-                except Exception as exc:
-                    print(f"[巡检] 心跳异常：{exc}")
-                stop.wait(30)
-
-        threading.Thread(target=loop, daemon=True, name="copilot-tick").start()
         print(f"{APP_NAME} 已启动：{url}")
         print(
-            "启动后不会自动采集：请在「存量导入」上传微信聊天截图（推荐）或在悬浮窗点「采集会话」；"
+            "启动后不会自动采集、巡检或调用模型：请在「存量导入」点击一键导入，"
+            "或在悬浮窗点「采集会话 / 生成话术」手动触发；"
             "话术仅供复制后手动粘贴发送，本版本不做自动发送。"
         )
 

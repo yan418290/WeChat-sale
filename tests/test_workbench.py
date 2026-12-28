@@ -29,7 +29,8 @@ class WorkbenchHttpTest(unittest.TestCase):
         self.orch = Orchestrator(
             config, provider=FakeProvider(), channels={"wecom": MockChannel("wecom")}
         )
-        self.server = Workbench(config, self.orch, port=0).make_server()
+        self.wb = Workbench(config, self.orch, port=0)
+        self.server = self.wb.make_server()
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -87,6 +88,27 @@ class WorkbenchHttpTest(unittest.TestCase):
         status, payload = self._request("GET", "/api/sessions?q=" + quote("客户54"))
         self.assertEqual(status, 200)
         self.assertEqual([s["display_name"] for s in payload["sessions"]], ["客户54"])
+
+    def test_state_does_not_auto_probe_channel_health(self):
+        class ProbeChannel(MockChannel):
+            probes = 0
+
+            def healthy(self) -> bool:
+                ProbeChannel.probes += 1
+                return ProbeChannel.probes > 0
+
+        adapter = ProbeChannel("wecom")
+        self.orch.register_channel(adapter)
+        state = self.wb.state()
+        self.assertEqual(ProbeChannel.probes, 0)
+        self.assertEqual(state["channel_health"], {})
+        # 只有用户手动点「测试连接」才探测并缓存结果
+        result = self.wb.test_channel({"channel": "wecom"})
+        self.assertTrue(result["ok"])
+        self.assertGreaterEqual(ProbeChannel.probes, 1)
+        state = self.wb.state()
+        self.assertTrue(state["channel_health"]["wecom"]["healthy"])
+        self.assertEqual(ProbeChannel.probes, 1)
 
 
 class LlmStatusAndNotifyTest(unittest.TestCase):

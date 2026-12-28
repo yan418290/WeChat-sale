@@ -34,6 +34,7 @@ from .config import (
     Config,
     clamp_assist_size,
 )
+from .extract import ExtractError, ExtractManager
 from .importer import Importer, ImporterError
 from .knowledge import TOPICS, KnowledgeError, read_file_text, read_url_text
 from .models import ACTION_TYPES, CONFIDENCES, INTENTS, MODES, STAGES, IncomingMessage
@@ -63,7 +64,10 @@ class Workbench:
         self._server: ThreadingHTTPServer | None = None
         self.identity_confirm = identity_confirm or desktop_confirm
         self._assist_theme = ""  # 主界面最近一次主题（dark/light），供悬浮窗中转
+        # 渠道健康状态只由用户手动「测试连接」更新，读取状态接口时不自动探测窗口
+        self._channel_health_cache: dict[str, dict[str, Any]] = {}
         self.ask_agent = AskAgent(self)
+        self.extractor = ExtractManager(config, self.store, orchestrator)
 
     @property
     def store(self):
@@ -80,6 +84,7 @@ class Workbench:
                     "customer_id": int(s["customer_id"]),
                     "display_name": s.get("display_name") or "",
                     "channel": (s.get("data") or {}).get("last_channel") or s.get("channel"),
+                    "account": s.get("account") or (s.get("data") or {}).get("account") or "",
                     "customer_key": s.get("customer_key") or "",
                     "customer_source": s.get("customer_source")
                     or (s.get("data") or {}).get("customer_source")
@@ -111,7 +116,7 @@ class Workbench:
         for s in self.store.list_sessions(include_won=True):
             if q and q not in (
                 f"{s.get('display_name') or ''} {s.get('stage') or ''} "
-                f"{s.get('customer_key') or ''}"
+                f"{s.get('customer_key') or ''} {s.get('account') or ''}"
             ).lower():
                 continue
             hits.append(s)
@@ -188,6 +193,10 @@ class Workbench:
 
     def state(self) -> dict[str, Any]:
         all_sessions = self.store.list_sessions(include_won=True)
+        account_by_cid = {
+            int(s["customer_id"]): (s.get("account") or (s.get("data") or {}).get("account") or "")
+            for s in all_sessions
+        }
         imports = []
         for rec in self.store.list_imports("pending")[:50]:
             summary = rec.get("summary") or {}
@@ -196,6 +205,7 @@ class Workbench:
                     "id": rec["id"],
                     "name": rec.get("name") or "",
                     "channel": rec.get("channel") or "",
+                    "account": rec.get("account") or "",
                     "source": rec.get("source") or "",
                     "customer_source": rec.get("customer_source") or "",
                     "messages": rec.get("messages") or 0,
@@ -216,18 +226,36 @@ class Workbench:
                     "source": rec.get("source") or "",
                 }
             )
+        pending = self.store.list_pending()
+        sessions_by_cid = {int(s["customer_id"]): s for s in all_sessions}
+        for item in pending:
+            s = sessions_by_cid.get(int(item.get("customer_id") or 0)) or {}
+            item["account"] = s.get("account") or ""
+            item["channel"] = item.get("channel") or s.get("channel") or ""
+        tasks = []
+        for rec in self.store.list_tasks()[:50]:
+            task = dict(rec)
+            s = sessions_by_cid.get(int(task.get("customer_id") or 0)) or {}
+            task["account"] = s.get("account") or ""
+            task["customer_name"] = s.get("display_name") or ""
+            tasks.append(task)
+        accounts = sorted({a for a in account_by_cid.values() if a})
+        with_account = [s for s in all_sessions if s.get("account")]
         return {
             "stats": self.orchestrator.stats(),
             "today": self.today_view(),
-            "pending": self.store.list_pending(),
+            "pending": pending,
             "imports": imports,
+            "accounts": accounts,
+            "accounts_with_data": len(with_account),
             "knowledge": knowledge,
             "customer_sources": self.store.list_customer_sources(),
             "roleplay": self.orchestrator.roleplay.view(),
-            "tasks": self.store.list_tasks()[:50],
+            "tasks": tasks,
             "sessions": self._session_rows(all_sessions[:50]),
             "customers": self._session_rows(all_sessions),
             "session_total": len(all_sessions),
+            "extract_runs": self.store.list_extract_runs(limit=10),
             "stages": STAGES,
             "intents": INTENTS,
             "confidences": CONFIDENCES,
@@ -236,20 +264,26 @@ class Workbench:
             "demo": bool(self.config.models.use_fake),
             "llm": self.llm_status(),
             "channel_health": {
-                name: {
-                    "backend": str(getattr(adapter, "backend", type(adapter).__name__)),
-                    # status_text 可能是 property（wxauto/自适应）或方法（wecom_auto/ocr），统一取值
-                    "detail": str(
-                        (lambda v: v() if callable(v) else v)(
-                            getattr(adapter, "status_text", "")
-                        )
-                        or ""
-                    ),
-                    "healthy": bool(_safe_healthy(adapter)),
-                }
-                for name, adapter in self.orchestrator.channels.items()
+                name: dict(item) for name, item in self._channel_health_cache.items()
             },
         }
+
+    def assist_quick(self) -> dict[str, Any]:
+        """悬浮窗折叠态速览：只读取待确认队列，不做全量状态聚合与任何探测。"""
+        rows: list[dict[str, Any]] = []
+        for item in self.store.list_pending():
+            cid = int(item.get("customer_id") or 0)
+            session = self.store.get_session(cid) if cid else None
+            name = str((session or {}).get("display_name") or item.get("customer_name") or "")
+            rows.append(
+                {
+                    "id": item.get("id"),
+                    "customer_id": cid,
+                    "customer_name": name,
+                    "name": name,
+                }
+            )
+        return {"pending": rows}
 
     def llm_status(self) -> dict[str, Any]:
         """当前实际生效的模型通道：名字 + 是否回退到 Fake + 回退原因。"""
@@ -602,6 +636,7 @@ class Workbench:
     _SESSION_EDITABLE = {
         "display_name",
         "channel",
+        "account",
         "customer_key",
         "customer_source",
         "stage",
@@ -664,7 +699,31 @@ class Workbench:
             fields[key] = value
         if not fields:
             return {"ok": False, "error": "没有可更新的字段"}
+        old_channel = str(session.get("channel") or "")
+        old_account = str(session.get("account") or "")
+        old_key = str(session.get("customer_key") or "")
         self.store.update_session(cid, **fields)
+        # 账号 / 渠道 / 客户标识被人工改写时，同步客户映射，避免后续导入按旧映射串号
+        new_channel = str(fields.get("channel", old_channel))
+        new_account = str(fields.get("account", old_account))
+        new_key = str(fields.get("customer_key", old_key))
+        new_name = str(fields.get("display_name", session.get("display_name") or ""))
+        if (old_channel, old_account, old_key) != (new_channel, new_account, new_key):
+            self.store.conn.execute(
+                "DELETE FROM customer_map WHERE channel=? AND account=? AND customer_key=? AND customer_id=?",
+                (old_channel, old_account, old_key, cid),
+            )
+            self.store.conn.commit()
+        if new_key:
+            self.store.upsert_mapping(
+                new_channel,
+                new_key,
+                cid,
+                display_name=new_name,
+                confirmed=True,
+                match_basis="人工编辑客户资料",
+                account=new_account,
+            )
         detail = self.session_detail(cid) or {}
         return {"ok": True, **detail}
 
@@ -711,12 +770,14 @@ class Workbench:
 
     def analysis_view(self, customer_id: int) -> dict[str, Any]:
         cid = int(customer_id)
-        if not self.store.get_session(cid):
+        session = self.store.get_session(cid)
+        if not session:
             return {"ok": False, "error": "客户不存在"}
         result = self.orchestrator.customer_analysis(cid)
         result = self._slim_analysis(result)
         result["ok"] = True
         result["customer_id"] = cid
+        result["account"] = session.get("account") or (session.get("data") or {}).get("account") or ""
         return result
 
     def analysis_refresh(self, customer_id: int, payload: dict[str, Any]) -> dict[str, Any]:
@@ -936,6 +997,17 @@ class Workbench:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         return {"ok": True, "import": result}
 
+    # ---------------- 本机一键导入 ----------------
+    def extract_info(self, payload: dict[str, Any]) -> dict[str, Any]:
+        refresh = bool(payload.get("refresh"))
+        return self.extractor.info(refresh=refresh)
+
+    def extract_run(self, payload: dict[str, Any]) -> dict[str, Any]:
+        channel = _str(payload.get("channel"))
+        account = _str(payload.get("account"))
+        mode = _str(payload.get("mode")) or "full"
+        return self.extractor.run(channel, account, mode)
+
     # ---------------- 渠道连通性 ----------------
     def test_channel(self, payload: dict[str, Any]) -> dict[str, Any]:
         name = _str(payload.get("channel"))
@@ -947,10 +1019,16 @@ class Workbench:
         else:
             ok = adapter.healthy()
             detail = "文件桥可用" if ok else "文件桥不可用"
+        backend = str(getattr(adapter, "backend", type(adapter).__name__))
+        self._channel_health_cache[name] = {
+            "backend": backend,
+            "detail": str(detail or ""),
+            "healthy": bool(ok),
+        }
         return {
             "ok": bool(ok),
             "channel": name,
-            "backend": str(getattr(adapter, "backend", type(adapter).__name__)),
+            "backend": backend,
             "detail": detail,
         }
 
@@ -1175,6 +1253,7 @@ class Workbench:
                 "customer_id": cid,
                 "display_name": conversation,
                 "channel": channel,
+                "account": (store.get_session(cid) or {}).get("account") or "",
             },
             "synced": synced,
             "updated": updated,
@@ -1226,6 +1305,7 @@ class Workbench:
                 "customer_id": cid,
                 "display_name": session.get("display_name") or conversation,
                 "channel": channel,
+                "account": session.get("account") or "",
             },
             "synced": inbound + outbound,
             "updated": updated,
@@ -1248,6 +1328,10 @@ class Workbench:
             return self._assist_fail(result.get("error") or "话术生成失败")
         result["customer_id"] = cid
         result["channel"] = _str(payload.get("channel")) or self.config.assist.channel
+        session = self.store.get_session(cid) or {}
+        if isinstance(result.get("customer"), dict):
+            result["customer"]["account"] = session.get("account") or ""
+        result["llm"] = self.llm_status()
         return result
 
     # ---------------- 路由 ----------------
@@ -1474,6 +1558,20 @@ class Workbench:
                 return 200, self.import_image(payload)
             except ImporterError as exc:
                 return 400, {"error": str(exc)}
+
+        if path == "/api/extract/info":
+            try:
+                return 200, self.extract_info(payload)
+            except Exception as exc:  # noqa: BLE001
+                return 200, {"platform": "", "error": str(exc), "channels": {}}
+
+        if path == "/api/extract/run":
+            try:
+                return 200, self.extract_run(payload)
+            except ExtractError as exc:
+                return 400, {"ok": False, "code": exc.code, "error": str(exc), "hint": exc.hint}
+            except Exception as exc:  # noqa: BLE001
+                return 400, {"ok": False, "code": "extract_failed", "error": f"一键导入失败：{exc}"}
 
         # ---------------- 智能体 ----------------
         if path == "/api/agent/settings":
@@ -1762,6 +1860,8 @@ def _make_handler(workbench: Workbench) -> type[BaseHTTPRequestHandler]:
                 self._send_json(workbench.assist_theme_get())
             elif path == "/api/assist/settings":
                 self._send_json(workbench.assist_settings())
+            elif path == "/api/assist/quick":
+                self._send_json(workbench.assist_quick())
             elif path == "/api/state":
                 self._send_json(workbench.state())
             elif path == "/api/sessions":

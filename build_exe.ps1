@@ -65,8 +65,35 @@ Install-Packages @(
     "pyinstaller", "pywebview", "pythonnet",
     "httpx", "anytree",
     "uiautomation", "wxauto4", "pywin32",
-    "rapidocr_onnxruntime", "onnxruntime"
+    "rapidocr_onnxruntime", "onnxruntime",
+    "pycryptodome"
 )
+
+# 把 wxkit（微信 4.x 本地记录读取工具）打进安装包，用户端免首次下载；下载失败不阻断构建（运行时仍可自动下载）
+$wxkitDir = Join-Path $root ".build\tools\wxkit"
+$wxkitFile = Join-Path $wxkitDir "wxkit.exe"
+if (-not (Test-Path $wxkitFile)) {
+    try {
+        New-Item -ItemType Directory -Force -Path $wxkitDir | Out-Null
+        $zip = Join-Path $wxkitDir "wxkit.zip"
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -Uri "https://api.github.com/repos/liusheng22/wxkit/releases/assets/902046171" `
+            -Headers @{ "User-Agent" = "heihu-copilot-build"; "Accept" = "application/octet-stream" } `
+            -OutFile $zip -TimeoutSec 300
+        $wxHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+        if ($wxHash -ne "554c1bac0880a4f4788b900e66a9b59f98e994403ee7806763fabd8bc5b8e102") {
+            throw "wxkit 校验失败：$wxHash"
+        }
+        Expand-Archive -Path $zip -DestinationPath $wxkitDir -Force
+        Remove-Item $zip -Force -ErrorAction SilentlyContinue
+    } catch {
+        Write-Warning "wxkit 下载失败（应用运行时仍可自动下载）: $($_.Exception.Message)"
+    }
+}
+$extraData = @()
+if (Test-Path $wxkitFile) {
+    $extraData = @("--add-binary", ".build\tools\wxkit\wxkit.exe;copilot\extract\tools")
+}
 
 & $Python -m PyInstaller --noconfirm --clean --onedir --noconsole --name $Name `
     --collect-all webview `
@@ -84,7 +111,13 @@ Install-Packages @(
     --collect-all rapidocr_onnxruntime `
     --hidden-import rapidocr_onnxruntime `
     --collect-all onnxruntime `
+    --hidden-import Crypto `
+    --hidden-import Crypto.Cipher `
+    --hidden-import Crypto.Cipher.AES `
+    --collect-submodules copilot.extract.vendor.wecom `
     --add-data "copilot/assets;copilot/assets" `
+    --add-data "copilot/extract/vendor;copilot/extract/vendor" `
+    @extraData `
     --icon "copilot/assets/logo.ico" `
     launcher.py
 if ($LASTEXITCODE -ne 0) { throw "打包失败" }

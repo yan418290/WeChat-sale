@@ -14,15 +14,51 @@ echo "使用解释器：$($PY --version 2>&1)"
 # 不安装 pythonnet / wxauto4 / uiautomation / rapidocr —— 均为 Windows 专属，
 # 个微/企微自动采集在 mac 上不可用，仅保留文件桥（filebridge）能力
 $PY -m pip install --quiet --disable-pip-version-check \
-    pyinstaller pywebview httpx anytree
+    pyinstaller pywebview httpx anytree pycryptodome
 
 rm -rf "dist/$NAME.app" "dist/$NAME-mac.dmg"
+
+# 把 wxkit（微信 4.x 本地记录读取工具）打进安装包，用户端免首次下载；下载失败不阻断构建
+TOOL_DIR=".build/tools/wxkit"
+mkdir -p "$TOOL_DIR"
+case "$(uname -m)" in
+    arm64) WXKIT_ASSET="wxkit-aarch64-apple-darwin.tar.gz"; WXKIT_SHA="2e5063c92afd35135ec8ab47e1543c82ec67c5c4240f73852352760b97b42607" ;;
+    *)     WXKIT_ASSET="wxkit-x86_64-apple-darwin.tar.gz"; WXKIT_SHA="e519b76d8999f1bf6bc8280ae54ffa63471bc0e5eb7ceb65c43040c5e6d9db9e" ;;
+esac
+if [ ! -f "$TOOL_DIR/wxkit" ]; then
+    WXKIT_TGZ="$TOOL_DIR/$WXKIT_ASSET"
+    if curl -fL --retry 2 --max-time 240 -o "$WXKIT_TGZ" \
+        "https://github.com/liusheng22/wxkit/releases/download/v0.10.1/$WXKIT_ASSET" \
+        && echo "$WXKIT_SHA  $WXKIT_TGZ" | shasum -a 256 -c - >/dev/null 2>&1; then
+        mkdir -p "$TOOL_DIR/unpack"
+        tar -xzf "$WXKIT_TGZ" -C "$TOOL_DIR/unpack"
+        FOUND="$(find "$TOOL_DIR/unpack" -type f -name wxkit | head -n 1)"
+        if [ -n "$FOUND" ]; then
+            mv "$FOUND" "$TOOL_DIR/wxkit"
+            chmod +x "$TOOL_DIR/wxkit"
+        fi
+        rm -rf "$TOOL_DIR/unpack" "$WXKIT_TGZ"
+    else
+        echo "警告：wxkit 下载失败（应用运行时仍可自动下载）" >&2
+        rm -f "$WXKIT_TGZ"
+    fi
+fi
+EXTRA_DATA=()
+if [ -f "$TOOL_DIR/wxkit" ]; then
+    EXTRA_DATA=(--add-binary "$TOOL_DIR/wxkit:copilot/extract/tools")
+fi
 
 $PY -m PyInstaller --noconfirm --clean --windowed --name "$NAME" \
     --collect-all webview \
     --collect-all httpx \
     --collect-all anytree \
+    --hidden-import Crypto \
+    --hidden-import Crypto.Cipher \
+    --hidden-import Crypto.Cipher.AES \
+    --collect-submodules copilot.extract.vendor.wecom \
     --add-data "copilot/assets:copilot/assets" \
+    --add-data "copilot/extract/vendor:copilot/extract/vendor" \
+    ${EXTRA_DATA[@]+"${EXTRA_DATA[@]}"} \
     --osx-bundle-identifier "com.heihu.aiqiandanwang" \
     launcher.py
 

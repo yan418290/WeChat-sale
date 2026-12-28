@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS flags (
 
 CREATE TABLE IF NOT EXISTS customer_map (
     channel TEXT NOT NULL,
+    account TEXT NOT NULL DEFAULT '',
     customer_key TEXT NOT NULL,
     customer_id INTEGER NOT NULL,
     display_name TEXT,
@@ -66,12 +67,13 @@ CREATE TABLE IF NOT EXISTS customer_map (
     match_basis TEXT NOT NULL DEFAULT '',
     last_seen_at TEXT,
     updated_at TEXT NOT NULL,
-    PRIMARY KEY (channel, customer_key)
+    PRIMARY KEY (channel, account, customer_key)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
     customer_id INTEGER PRIMARY KEY,
     channel TEXT NOT NULL,
+    account TEXT NOT NULL DEFAULT '',
     customer_key TEXT NOT NULL,
     display_name TEXT,
     product_id TEXT,
@@ -110,10 +112,12 @@ CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
     channel TEXT NOT NULL,
+    account TEXT NOT NULL DEFAULT '',
     direction TEXT NOT NULL,
     msg_type TEXT NOT NULL DEFAULT 'text',
     body TEXT NOT NULL,
     sender TEXT NOT NULL DEFAULT '',
+    source_id TEXT NOT NULL DEFAULT '',
     meta TEXT,
     processed INTEGER NOT NULL DEFAULT 0,
     occurred_at TEXT NOT NULL,
@@ -208,6 +212,7 @@ CREATE TABLE IF NOT EXISTS imports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     channel TEXT NOT NULL DEFAULT '',
+    account TEXT NOT NULL DEFAULT '',
     customer_key TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT '历史导入',
     customer_source TEXT NOT NULL DEFAULT '',
@@ -217,6 +222,23 @@ CREATE TABLE IF NOT EXISTS imports (
     status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL,
     resolved_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS extract_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    account TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    mode TEXT NOT NULL DEFAULT 'full',
+    status TEXT NOT NULL DEFAULT 'running',
+    conversations INTEGER NOT NULL DEFAULT 0,
+    messages INTEGER NOT NULL DEFAULT 0,
+    new_messages INTEGER NOT NULL DEFAULT 0,
+    new_customers INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    started_at TEXT NOT NULL,
+    finished_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS knowledge (
@@ -307,16 +329,25 @@ class Store:
                 "lost_reason": "TEXT",
                 "script_variant": "TEXT",
                 "customer_source": "TEXT NOT NULL DEFAULT ''",
+                "account": "TEXT NOT NULL DEFAULT ''",
             },
-            "imports": {"customer_source": "TEXT NOT NULL DEFAULT ''"},
+            "imports": {
+                "customer_source": "TEXT NOT NULL DEFAULT ''",
+                "account": "TEXT NOT NULL DEFAULT ''",
+            },
             "knowledge": {"origin": "TEXT NOT NULL DEFAULT 'ai'"},
             "agent_playbook": {"agent_id": "TEXT NOT NULL DEFAULT 'default'"},
             "decisions": {"script_variant": "TEXT"},
             "pending": {"advice_json": "TEXT"},
-            "messages": {"sender": "TEXT NOT NULL DEFAULT ''"},
+            "messages": {
+                "sender": "TEXT NOT NULL DEFAULT ''",
+                "account": "TEXT NOT NULL DEFAULT ''",
+                "source_id": "TEXT NOT NULL DEFAULT ''",
+            },
             "customer_map": {
                 "match_basis": "TEXT NOT NULL DEFAULT ''",
                 "last_seen_at": "TEXT",
+                "account": "TEXT NOT NULL DEFAULT ''",
             },
         }
         for table, columns in wanted.items():
@@ -326,6 +357,41 @@ class Store:
             for column, ddl in columns.items():
                 if column not in existing:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        # 账号标签纳入客户映射主键：旧库 (channel, customer_key) 迁移为 (channel, account, customer_key)
+        map_info = self.conn.execute("PRAGMA table_info(customer_map)").fetchall()
+        account_pk = next((r["pk"] for r in map_info if r["name"] == "account"), 0)
+        if not account_pk:
+            self.conn.executescript(
+                """
+                DROP TABLE IF EXISTS customer_map_old;
+                ALTER TABLE customer_map RENAME TO customer_map_old;
+                CREATE TABLE customer_map (
+                    channel TEXT NOT NULL,
+                    account TEXT NOT NULL DEFAULT '',
+                    customer_key TEXT NOT NULL,
+                    customer_id INTEGER NOT NULL,
+                    display_name TEXT,
+                    confirmed INTEGER NOT NULL DEFAULT 0,
+                    match_basis TEXT NOT NULL DEFAULT '',
+                    last_seen_at TEXT,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (channel, account, customer_key)
+                );
+                INSERT INTO customer_map(channel, account, customer_key, customer_id, display_name,
+                    confirmed, match_basis, last_seen_at, updated_at)
+                SELECT channel, '', customer_key, customer_id, display_name,
+                    confirmed, match_basis, last_seen_at, updated_at FROM customer_map_old;
+                DROP TABLE customer_map_old;
+                CREATE INDEX IF NOT EXISTS idx_sessions_account ON sessions(account);
+                CREATE INDEX IF NOT EXISTS idx_messages_source ON messages(customer_id, source_id);
+                """
+            )
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_sessions_account ON sessions(account)"
+        )
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_messages_source ON messages(customer_id, source_id)"
+        )
         # 人工改写记录（AD 差异回流）：记录 AI 原稿与人工最终发送稿的差异
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS edit_diffs ("
@@ -426,10 +492,12 @@ class Store:
         return items
 
     # ---------------- 客户映射 ----------------
-    def get_mapping(self, channel: str, customer_key: str) -> dict[str, Any] | None:
+    def get_mapping(
+        self, channel: str, customer_key: str, account: str = ""
+    ) -> dict[str, Any] | None:
         row = self.conn.execute(
-            "SELECT * FROM customer_map WHERE channel=? AND customer_key=?",
-            (channel, customer_key),
+            "SELECT * FROM customer_map WHERE channel=? AND account=? AND customer_key=?",
+            (channel, account or "", customer_key),
         ).fetchone()
         return dict(row) if row else None
 
@@ -449,12 +517,13 @@ class Store:
         confirmed: bool = False,
         now: datetime | None = None,
         match_basis: str = "",
+        account: str = "",
     ) -> None:
         ts = _now_iso(now)
         self.conn.execute(
-            "INSERT INTO customer_map(channel, customer_key, customer_id, display_name, "
-            "confirmed, match_basis, last_seen_at, updated_at) VALUES(?,?,?,?,?,?,?,?) "
-            "ON CONFLICT(channel, customer_key) DO UPDATE SET "
+            "INSERT INTO customer_map(channel, account, customer_key, customer_id, display_name, "
+            "confirmed, match_basis, last_seen_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(channel, account, customer_key) DO UPDATE SET "
             "customer_id=excluded.customer_id, display_name=excluded.display_name, "
             "confirmed=excluded.confirmed, "
             "match_basis=CASE WHEN excluded.match_basis<>'' THEN excluded.match_basis "
@@ -462,6 +531,7 @@ class Store:
             "last_seen_at=excluded.last_seen_at, updated_at=excluded.updated_at",
             (
                 channel,
+                account or "",
                 customer_key,
                 customer_id,
                 display_name,
@@ -474,12 +544,16 @@ class Store:
         self.conn.commit()
 
     def touch_mapping(
-        self, channel: str, customer_key: str, now: datetime | None = None
+        self,
+        channel: str,
+        customer_key: str,
+        now: datetime | None = None,
+        account: str = "",
     ) -> None:
         self.conn.execute(
             "UPDATE customer_map SET last_seen_at=?, updated_at=? "
-            "WHERE channel=? AND customer_key=?",
-            (_now_iso(now), _now_iso(now), channel, customer_key),
+            "WHERE channel=? AND account=? AND customer_key=?",
+            (_now_iso(now), _now_iso(now), channel, account or "", customer_key),
         )
         self.conn.commit()
 
@@ -557,15 +631,25 @@ class Store:
         customer_key: str,
         display_name: str = "",
         now: datetime | None = None,
+        account: str = "",
     ) -> dict[str, Any]:
         ts = _now_iso(now)
         # 话术 A/B：按客户轮流分配，保证同一客户始终同一版本
         variant = "A" if customer_id % 2 == 0 else "B"
         self.conn.execute(
-            "INSERT OR IGNORE INTO sessions(customer_id, channel, customer_key, display_name, "
-            "stage, temperature, mode, script_variant, updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (customer_id, channel, customer_key, display_name, "新客接入", 10.0, "nurture", variant, ts),
+            "INSERT OR IGNORE INTO sessions(customer_id, channel, account, customer_key, "
+            "display_name, stage, temperature, mode, script_variant, updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (
+                customer_id, channel, account or "", customer_key, display_name,
+                "新客接入", 10.0, "nurture", variant, ts,
+            ),
         )
+        if account:
+            self.conn.execute(
+                "UPDATE sessions SET account=? WHERE customer_id=? AND account<>?",
+                (account, customer_id, account),
+            )
         self.conn.commit()
         session = self.get_session(customer_id)
         assert session is not None
@@ -596,7 +680,7 @@ class Store:
             "data": "data_json",
         }
         allowed = {
-            "channel", "customer_key", "display_name", "product_id", "stage", "temperature",
+            "channel", "account", "customer_key", "display_name", "product_id", "stage", "temperature",
             "mode", "intent", "confidence", "pending_human", "takeover", "won", "lost",
             "deal_amount", "deal_date", "lost_reason", "script_variant",
             "customer_source",
@@ -659,14 +743,17 @@ class Store:
         processed: bool = True,
         now: datetime | None = None,
         sender: str = "",
+        account: str = "",
+        source_id: str = "",
     ) -> int:
         ts = _now_iso(occurred_at or now)
         cur = self.conn.execute(
-            "INSERT INTO messages(customer_id, channel, direction, msg_type, body, sender, meta, "
-            "processed, occurred_at, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO messages(customer_id, channel, account, direction, msg_type, body, "
+            "sender, source_id, meta, processed, occurred_at, created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (
-                customer_id, channel, direction, msg_type, body,
-                normalize_body(sender),
+                customer_id, channel, account or "", direction, msg_type, body,
+                normalize_body(sender), source_id or "",
                 json.dumps(meta or {}, ensure_ascii=False), int(processed), ts, _now_iso(now),
             ),
         )
@@ -683,6 +770,101 @@ class Store:
             )
         self.conn.commit()
         return int(cur.lastrowid)
+
+    def import_extracted_messages(
+        self,
+        customer_id: int,
+        channel: str,
+        account: str,
+        rows: list[dict[str, Any]],
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """批量写入一键导入的历史消息（单事务）：按 source_id 幂等去重。
+
+        rows 已由提取层规范化：direction / body / msg_type / occurred_at /
+        source_id / sender / meta；调用前按发生时间升序排列。写入的消息标记
+        processed=1，只作历史上下文，不触发自动话术队列。
+        """
+        ts_now = _now_iso(now)
+        inserted = 0
+        skipped = 0
+        latest_in: str | None = None
+        latest_out: str | None = None
+        latest_any: str | None = None
+        existing: set[str] = set()
+        for row in self.conn.execute(
+            "SELECT source_id FROM messages WHERE customer_id=? AND source_id<>''",
+            (int(customer_id),),
+        ).fetchall():
+            existing.add(str(row["source_id"]))
+        with self.conn:
+            for item in rows:
+                source_id = str(item.get("source_id") or "")
+                if source_id and source_id in existing:
+                    skipped += 1
+                    continue
+                occurred = item.get("occurred_at")
+                if isinstance(occurred, datetime):
+                    occurred_iso = occurred.isoformat(timespec="seconds")
+                else:
+                    occurred_iso = str(occurred or ts_now)
+                meta = item.get("meta") if isinstance(item.get("meta"), dict) else {}
+                if not source_id:
+                    digest = hashlib.sha1(
+                        f"{item.get('direction')}|{occurred_iso}|{item.get('body')}".encode(
+                            "utf-8", "replace"
+                        )
+                    ).hexdigest()[:20]
+                    source_id = f"generated:{digest}"
+                if source_id in existing:
+                    skipped += 1
+                    continue
+                existing.add(source_id)
+                self.conn.execute(
+                    "INSERT INTO messages(customer_id, channel, account, direction, msg_type, "
+                    "body, sender, source_id, meta, processed, occurred_at, created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        int(customer_id),
+                        channel,
+                        account or "",
+                        str(item.get("direction") or "inbound"),
+                        str(item.get("msg_type") or "text"),
+                        str(item.get("body") or ""),
+                        normalize_body(str(item.get("sender") or "")),
+                        source_id,
+                        json.dumps(meta, ensure_ascii=False),
+                        1,
+                        occurred_iso,
+                        ts_now,
+                    ),
+                )
+                inserted += 1
+                if occurred_iso > (latest_any or ""):
+                    latest_any = occurred_iso
+                if str(item.get("direction") or "inbound") == "inbound":
+                    if occurred_iso > (latest_in or ""):
+                        latest_in = occurred_iso
+                elif occurred_iso > (latest_out or ""):
+                    latest_out = occurred_iso
+            if inserted:
+                session = self.get_session(int(customer_id)) or {}
+                cur_in = str(session.get("last_inbound_at") or "")
+                cur_out = str(session.get("last_outbound_at") or "")
+                new_in = max([x for x in (cur_in, latest_in or "") if x], default="") or None
+                new_out = max([x for x in (cur_out, latest_out or "") if x], default="") or None
+                self.conn.execute(
+                    "UPDATE sessions SET last_inbound_at=?, last_outbound_at=?, "
+                    "last_contact_at=?, updated_at=? WHERE customer_id=?",
+                    (new_in, new_out, new_out, ts_now, int(customer_id)),
+                )
+        return {
+            "inserted": inserted,
+            "skipped": skipped,
+            "latest_at": latest_any or "",
+            "latest_inbound_at": latest_in or "",
+            "latest_outbound_at": latest_out or "",
+        }
 
     def recent_messages(
         self, customer_id: int, limit: int = 10, since: datetime | None = None
@@ -1005,14 +1187,16 @@ class Store:
         messages: int,
         now: datetime | None = None,
         customer_source: str = "",
+        account: str = "",
     ) -> int:
         cur = self.conn.execute(
-            "INSERT INTO imports(name, channel, customer_key, source, customer_source, "
+            "INSERT INTO imports(name, channel, account, customer_key, source, customer_source, "
             "transcript, summary_json, messages, status, created_at) "
-            "VALUES(?,?,?,?,?,?,?,?,'pending',?)",
+            "VALUES(?,?,?,?,?,?,?,?,?,'pending',?)",
             (
                 name,
                 channel,
+                account or "",
                 customer_key,
                 source,
                 customer_source,
@@ -1059,6 +1243,81 @@ class Store:
         except json.JSONDecodeError:
             item["summary"] = {}
         return item
+
+    # ---------------- 本机一键导入运行记录 ----------------
+    def add_extract_run(
+        self,
+        channel: str,
+        account: str,
+        platform: str,
+        mode: str,
+        status: str = "running",
+        *,
+        conversations: int = 0,
+        messages: int = 0,
+        new_messages: int = 0,
+        new_customers: int = 0,
+        error: str = "",
+        detail: dict[str, Any] | None = None,
+        started_at: datetime | None = None,
+        finished_at: datetime | None = None,
+        run_id: int | None = None,
+    ) -> int:
+        """新增或更新一次一键导入（成功/失败）的运行记录。"""
+        if run_id is not None:
+            self.conn.execute(
+                "UPDATE extract_runs SET status=?, conversations=?, messages=?, new_messages=?, "
+                "new_customers=?, error=?, detail_json=?, finished_at=? WHERE id=?",
+                (
+                    status,
+                    int(conversations),
+                    int(messages),
+                    int(new_messages),
+                    int(new_customers),
+                    error or "",
+                    json.dumps(detail or {}, ensure_ascii=False),
+                    _now_iso(finished_at),
+                    int(run_id),
+                ),
+            )
+            self.conn.commit()
+            return int(run_id)
+        cur = self.conn.execute(
+            "INSERT INTO extract_runs(channel, account, platform, mode, status, conversations, "
+            "messages, new_messages, new_customers, error, detail_json, started_at, finished_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                channel,
+                account or "",
+                platform,
+                mode,
+                status,
+                int(conversations),
+                int(messages),
+                int(new_messages),
+                int(new_customers),
+                error or "",
+                json.dumps(detail or {}, ensure_ascii=False),
+                _now_iso(started_at),
+                _now_iso(finished_at) if finished_at else None,
+            ),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def list_extract_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM extract_runs ORDER BY id DESC LIMIT ?", (int(limit),)
+        ).fetchall()
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["detail"] = json.loads(item.pop("detail_json") or "{}")
+            except json.JSONDecodeError:
+                item["detail"] = {}
+            out.append(item)
+        return out
 
     # ---------------- 知识库 ----------------
     def add_knowledge(

@@ -73,9 +73,10 @@ class Heartbeat:
                 return False
             created.append({"customer_id": cid, "kind": kind, "title": title})
             if notify and self.notifier is not None:
-                self.notifier.alert(
-                    f"🚩 {title}", f"客户：{s.get('display_name') or cid}"
-                )
+                who = str(s.get("display_name") or cid)
+                if s.get("account"):
+                    who += f"（账号 {s.get('account')}）"
+                self.notifier.alert(f"🚩 {title}", f"客户：{who}")
             return True
 
         last_in = _parse_dt(s.get("last_inbound_at")) or _parse_dt(s.get("last_contact_at"))

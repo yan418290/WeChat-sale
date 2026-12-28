@@ -347,6 +347,22 @@ html[data-theme="light"] .icon-btn .moon{display:block}
 .b-gray{color:var(--muted);background:var(--soft)}
 .b-danger{color:var(--danger);background:var(--danger-soft)}
 .b-brand{color:var(--brand-ink);background:var(--brand-soft)}
+.b-account{color:var(--warn);background:var(--warn-soft);max-width:168px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.extract-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.extract-ch{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card-in);display:flex;flex-direction:column;gap:9px;min-width:0}
+.extract-ch-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.extract-ch-head b{font-size:13px}
+.extract-accounts{display:flex;flex-direction:column;gap:6px}
+.extract-account{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid var(--stroke);border-radius:10px;background:var(--field-bg);cursor:pointer;font-size:12px}
+.extract-account input{accent-color:var(--brand);flex:none}
+.extract-account b{font-weight:640;word-break:break-all}
+.extract-account small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+.extract-mode{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.extract-mode label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.extract-mode input{accent-color:var(--brand)}
+.extract-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.extract-note{font-size:11.5px;color:var(--muted);line-height:1.6}
+@media(max-width:980px){.extract-grid{grid-template-columns:1fr}}
 .temp{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600}
 .temp::before{content:"";width:7px;height:7px;border-radius:50%;flex:none}
 .temp.hot{color:var(--danger)}.temp.hot::before{background:var(--danger);box-shadow:0 0 8px var(--danger)}
@@ -850,6 +866,7 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
                 <select id="session-chan" class="mini-select">
                   <option value="">全部渠道</option><option value="wecom">企业微信</option><option value="wechat">个人微信</option>
                 </select>
+                <select id="session-account" class="mini-select"><option value="">全部账号</option></select>
                 <select id="session-src" class="mini-select"><option value="">全部来源</option></select>
               </div>
             </div>
@@ -862,6 +879,14 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
       </section>
 
       <section class="view" id="view-imports">
+        <div class="card" style="flex:none">
+          <div class="card-h">
+            <h3>一键导入本机聊天记录</h3>
+            <span class="sub" id="extract-platform">支持 Windows / macOS（苹果电脑）与个人微信 / 企业微信，只导入 1v1 单聊</span>
+            <button class="btn sm" data-act="extract-scan" style="margin-left:auto">重新检测</button>
+          </div>
+          <div class="card-b" id="extract-box"><div class="empty" style="line-height:1.8">尚未检测本机微信 / 企业微信账号。<br>打开软件时不会自动扫描；需要时点击右上角「重新检测」或下方「一键导入」开始。</div><div style="text-align:center;margin-bottom:8px"><button class="btn primary sm" data-act="extract-start">一键导入</button></div></div>
+        </div>
         <div class="cols">
           <div class="card">
             <div class="card-h"><h3>导入存量客户</h3><span class="sub">文本 / 聊天截图</span></div>
@@ -986,6 +1011,7 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
                 <select id="analysis-chan" class="mini-select">
                   <option value="">全部渠道</option><option value="wecom">企业微信</option><option value="wechat">个人微信</option>
                 </select>
+                <select id="analysis-account" class="mini-select"><option value="">全部账号</option></select>
                 <select id="analysis-src" class="mini-select"><option value="">全部来源</option></select>
               </div>
               <div class="analysis-list" id="analysis-list"></div>
@@ -1059,9 +1085,71 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 $$('.nav-btn').forEach(b=>{const t=b.querySelector('.nav-text');if(t)b.dataset.tip=t.textContent;});
-const state={stats:{},pending:[],imports:[],knowledge:[],knowledgeFeed:[],knowledgeAuto:[],knowledgePending:[],knowledgeAgents:[],knowledgeTopics:[],customer_sources:[],sessions:[],tasks:[],roleplay:{active:null,scenarios:[]},channels:{}};
-let currentView='overview',curCustomer=null,curSession=null,curPending=null,curPendingVariant='',settingsLoaded=false,curAnalysis=null;
+const state={stats:{},pending:[],imports:[],knowledge:[],knowledgeFeed:[],knowledgeAuto:[],knowledgePending:[],knowledgeAgents:[],knowledgeTopics:[],customer_sources:[],sessions:[],tasks:[],roleplay:{active:null,scenarios:[]},channels:{},accounts:[],extract:null};
+let currentView='overview',curCustomer=null,curSession=null,curPending=null,curPendingVariant='',settingsLoaded=false,curAnalysis=null,curExtract=null;
 let askHistory=[],askOpen=false,askBusy=false;
+
+// ---------- 草稿持久化（localStorage，切页 / 刷新 / 关闭软件后保留） ----------
+const DRAFT_STORE='hh-drafts-v1';
+const DRAFT_SKIP=new Set(['session-search','session-chan','session-src','session-account','analysis-search','analysis-chan','analysis-src','analysis-account','set-assist_enabled']);
+let _drafts={};
+try{_drafts=JSON.parse(localStorage.getItem(DRAFT_STORE)||'{}')||{};}catch(e){_drafts={};}
+function _draftFlush(){try{localStorage.setItem(DRAFT_STORE,JSON.stringify(_drafts));}catch(e){}}
+function draftKey(el){
+  if(!el||!el.id||el.type==='file'||DRAFT_SKIP.has(el.id))return '';
+  if(el.dataset&&el.dataset.draft)return el.dataset.draft;
+  const scope=el.closest?el.closest('[data-draft-scope]'):null;
+  return scope?(scope.dataset.draftScope+':'+el.id):el.id;
+}
+function draftGet(key){return key&&Object.prototype.hasOwnProperty.call(_drafts,key)?_drafts[key]:null;}
+function draftSet(key,val){
+  if(!key)return;
+  if(val==null||val===''){
+    if(Object.prototype.hasOwnProperty.call(_drafts,key)){delete _drafts[key];_draftFlush();}
+    return;
+  }
+  if(_drafts[key]===val)return;
+  _drafts[key]=val;_draftFlush();
+}
+function draftSaveEl(el){
+  const key=draftKey(el);if(!key)return;
+  draftSet(key,el.type==='checkbox'?(el.checked?'1':'0'):el.value);
+}
+function draftClear(key){draftSet(key,'');}
+function draftClearEl(el){const key=draftKey(el);if(key)draftSet(key,'');}
+function clearWhere(test){
+  let changed=false;
+  for(const k in _drafts){if(test(k)){delete _drafts[k];changed=true;}}
+  if(changed)_draftFlush();
+}
+function clearScope(scope){
+  const pre=scope+':';
+  clearWhere(k=>k===scope||k.indexOf(pre)===0);
+}
+function draftRestoreEl(el){
+  const key=draftKey(el);if(!key)return false;
+  const val=draftGet(key);if(val==null)return false;
+  if(el.type==='checkbox'){el.checked=val==='1';return true;}
+  if(el.tagName==='SELECT'){
+    // 下拉选项可能异步填充，选项到位前先不应用
+    if(!Array.from(el.options||[]).some(o=>o.value===val))return false;
+    el.value=val;return true;
+  }
+  el.value=val;
+  if(el.id==='ask-input'){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,132)+'px';}
+  return true;
+}
+function draftRestore(root){
+  if(!root||!root.querySelectorAll)return;
+  const els=[];
+  if(root.matches&&root.matches('input,textarea,select'))els.push(root);
+  root.querySelectorAll('input,textarea,select').forEach(el=>els.push(el));
+  els.forEach(el=>{if(el.type!=='file')draftRestoreEl(el);});
+}
+function clearCustomerDrafts(cid){
+  const tags=['note:','composer:','session-edit:','won:','lost:','logcall:'];
+  clearWhere(k=>tags.some(t=>k===t+cid||k.indexOf(t+cid+':')===0));
+}
 function sourceList(){return Array.isArray(state.customer_sources)?state.customer_sources:[];}
 function sourceOptions(sel){
   return '<option value="">未指定</option>'+sourceList().map(s=>{
@@ -1082,18 +1170,30 @@ function sourceRow(name,note,old){
     '<button class="btn sm danger" data-act="source-del-row" style="align-self:flex-end">删除</button></div>';
 }
 function openSourceManager(){
-  const rows=sourceList().map(s=>sourceRow(s.name,s.note,s.name)).join('');
+  let rowsData=sourceList().map(s=>({old:s.name,name:s.name,note:s.note}));
+  const saved=draftGet('srcmgr');
+  if(saved){try{const arr=JSON.parse(saved);if(Array.isArray(arr))rowsData=arr;}catch(e){}}
+  const rows=rowsData.map(r=>sourceRow(r.name,r.note,r.old)).join('');
   const body='<div class="hint" style="margin-bottom:10px;color:var(--muted);font-size:12px;line-height:1.6">新增或调整客户来源，并备注其特点（如「广告投放：获客成本高但意向明确」），智能体与其他场景会参考这些说明。</div>'+
     '<div id="src-rows">'+(rows||'')+'</div>'+
     '<button class="btn sm" data-act="source-add-row">＋ 新增来源</button>';
-  openModal('客户来源管理',body,'<button class="btn" data-act="close-modal">关闭</button><button class="btn primary" data-act="source-save-all">保存全部</button>');
+  openModal('客户来源管理',body,'<button class="btn" data-act="close-modal">关闭</button><button class="btn primary" data-act="source-save-all">保存全部</button>','srcmgr');
+}
+function saveSourceDraft(){
+  if(!$('#src-rows'))return;
+  const arr=$$('#src-rows .src-row').map(row=>({
+    old:(row.dataset.old||'').trim(),
+    name:row.querySelector('.src-name')?.value||'',
+    note:row.querySelector('.src-note')?.value||''
+  }));
+  draftSet('srcmgr',arr.length?JSON.stringify(arr):'');
 }
 
 const VIEW_META={
   overview:['作战室','待确认话术、待办任务与近期成交一屏掌握'],
   sessions:['客户雷达','会话追踪、话术辅助与成交登记'],
   analysis:['客户档案','逐客户画像与结论，可补充信息实时修订'],
-  imports:['存量导入','粘贴聊天记录或上传截图，先预览再入库'],
+  imports:['存量导入','一键导入本机 1v1 聊天记录，或粘贴文本 / 上传截图后确认入库'],
   knowledge:['知识库','主动投喂文件/链接，AI 对话自动沉淀话术与打法'],
   objections:['异议库','按出现频次与成交率排列，附可用话术素材'],
   roleplay:['销售陪练','AI 扮演客户，练完自动评分'],
@@ -1108,6 +1208,7 @@ let _sessionSeq=0,_connDown=false;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fmt(t){if(!t)return '';const d=new Date(String(t).replace(' ','T'));if(isNaN(d))return esc(t);return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
 function chLabel(c){return c==='wecom'?'企业微信':c==='wechat'?'个人微信':(c||'未知渠道');}
+function acctBadge(a){return a?'<span class="badge b-account" title="所属账号：'+esc(a)+'">账号 '+esc(a)+'</span>':'';}
 function chatDate(t){if(!t)return null;const d=new Date(String(t).replace(' ','T'));return isNaN(d)?null:d;}
 function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
 function clock(d){return d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});}
@@ -1132,7 +1233,7 @@ async function api(path,body){
   const opt=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
   const res=await fetch(path,opt);
   let data={};try{data=await res.json();}catch(e){}
-  if(!res.ok)throw new Error(data.error||('请求失败 HTTP '+res.status));
+  if(!res.ok){const err=new Error(data.error||('请求失败 HTTP '+res.status));err.code=data.code||'';err.payload=data;throw err;}
   return data;
 }
 // 复制到剪贴板：http 非安全上下文下 navigator.clipboard 可能不可用，回退 execCommand
@@ -1155,13 +1256,18 @@ function fallbackCopy(txt){
 }
 function pendingById(id){return (state.pending||[]).find(x=>String(x.id)===String(id));}
 
-function openModal(title,body,footer){
+function openModal(title,body,footer,scope){
   const m=$('#modal');
   m.innerHTML='<div class="modal-mask"></div><div class="modal"><header><h3>'+esc(title)+'</h3><button data-act="close-modal">&times;</button></header><div class="modal-body">'+body+'</div><footer>'+(footer||'')+'</footer></div>';
+  const box=m.querySelector('.modal');if(box&&scope)box.dataset.draftScope=scope;
   m.classList.add('show');
   m.querySelector('.modal-mask').onclick=closeModal;
 }
-function closeModal(){$('#modal').classList.remove('show');$('#modal').innerHTML='';}
+function closeModal(){
+  const m=$('#modal'),box=m.querySelector('.modal');
+  if(box&&box.dataset.draftScope)clearScope(box.dataset.draftScope);
+  m.classList.remove('show');m.innerHTML='';
+}
 
 // ---------- 问 AI 抽屉 ----------
 const ASK_QUICK=[
@@ -1245,7 +1351,7 @@ function toggleAsk(){askOpen?closeAsk():openAsk();}
 function clearAsk(){
   if(askBusy){toast('AI 正在处理，请稍候再清空','err');return;}
   askHistory=[];
-  const i=$('#ask-input');if(i){i.value='';i.style.height='';}
+  const i=$('#ask-input');if(i){i.value='';i.style.height='';draftClearEl(i);}
   askRenderHistory(false);
 }
 async function askSend(text){
@@ -1258,7 +1364,7 @@ async function askSend(text){
   const btn=$('#ask-send');if(btn)btn.disabled=true;
   const history=askHistory.slice(-12);
   askHistory.push({role:'user',content:msg});
-  if(input){input.value='';input.style.height='';}
+  if(input){input.value='';input.style.height='';draftClearEl(input);}
   askRenderHistory(true);
   try{
     const r=await api('/api/ask',{
@@ -1305,8 +1411,9 @@ async function loadState(){
     const nb=$('#nav-pending');nb.textContent=np;nb.style.display=np>0?'':'none';
     const nk=$('#nav-knowledge'),nkc=(state.knowledge||[]).length;
     nk.textContent=nkc;nk.style.display=nkc>0?'':'none';
-    renderOverview();refreshSourceFilters();renderSessionsList();renderImports();renderImportSources();renderKnowledge();renderRoleplay();
+    renderOverview();refreshSourceFilters();refreshAccountFilters();renderSessionsList();renderImports();renderImportSources();renderKnowledge();renderRoleplay();
     if(currentView==='analysis')renderAnalysisList();
+    if(currentView==='imports'&&state.extract)renderExtractPanel();
     if(currentView==='knowledge')loadKnowledge();
   }catch(e){
     $('#conn-dot').classList.add('off');
@@ -1371,7 +1478,7 @@ function renderOverview(){
   // 待确认是用户每天最主要的动作，列表全部展示，不再截断
   $('#pending-list').innerHTML=p.length?p.map(x=>{
     return '<div class="row-item pending-row"><div class="pending-head"><div class="avatar" style="background:'+avatarColor(x.customer_name)+'">'+initials(x.customer_name)+'</div>'+
-      '<div class="row-main"><div class="t">'+esc(x.customer_name||('客户 #'+x.customer_id))+'<span class="badge '+chClass(x.channel)+'">'+chLabel(x.channel)+'</span>'+(x.priority==='high'||x.priority==='🚩'?'<span class="badge b-danger">高优先</span>':'')+'</div></div>'+
+      '<div class="row-main"><div class="t">'+esc(x.customer_name||('客户 #'+x.customer_id))+'<span class="badge '+chClass(x.channel)+'">'+chLabel(x.channel)+'</span>'+acctBadge(x.account)+(x.priority==='high'||x.priority==='🚩'?'<span class="badge b-danger">高优先</span>':'')+'</div></div>'+
       '<div class="row-actions"><button class="btn sm" data-act="open-pending" data-id="'+x.id+'">查看</button><button class="btn sm" data-act="copy-pending" data-id="'+x.id+'">复制话术</button><button class="btn sm ok" data-act="pending-sent" data-id="'+x.id+'">已发送</button></div></div>'+
       '<div class="row-main pending-body"><div class="d msg-lines">'+pendingMsgLines(x.customer_message)+'</div>'+
       '<div class="suggest"><b>AI 建议</b>'+esc(x.ai_reply||'—')+'</div></div></div>';
@@ -1382,7 +1489,7 @@ function renderOverview(){
   $('#recent-sessions').innerHTML=ss.length?ss.map(s=>{
     return '<button class="session-row" data-act="open-session" data-id="'+s.customer_id+'">'+
       '<span class="avatar" style="background:'+avatarColor(s.display_name)+'">'+initials(s.display_name)+'</span>'+
-      '<span class="s-main"><span class="s-line"><b>'+esc(s.display_name||('客户 #'+s.customer_id))+'</b><span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span></span>'+
+      '<span class="s-main"><span class="s-line"><b>'+esc(s.display_name||('客户 #'+s.customer_id))+'</b><span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span>'+acctBadge(s.account)+'</span>'+
       '<span class="s-sub">'+esc(s.stage||'未标注')+' · '+esc(s.last_message||'暂无消息')+'</span></span>'+
       '<span class="temp '+tempClass(s.temperature)+'">'+s.temperature+'°</span></button>';
   }).join(''):'<div class="empty">还没有客户会话</div>';
@@ -1391,7 +1498,7 @@ function renderOverview(){
   const TASK_KIND={first_touch:'首谈',followup:'跟进',objection:'异议',close:'临门一脚',callback:'回访',cold_start:'冷启动','tier:high':'高意向巡检','tier:mid':'中意向巡检'};
   $('#task-list').innerHTML=tasks.length?tasks.map(t=>{
     return '<div class="row-item"><div class="row-main"><div class="t">'+esc(t.title||'跟进任务')+'<span class="pill">'+(TASK_KIND[t.kind]||esc(t.kind)||'任务')+'</span>'+(t.overdue?'<span class="badge b-danger">逾期</span>':'')+'</div>'+
-      '<div class="d">截止 '+esc(fmt(t.due_at)||'未设置')+(t.customer_id?' · 客户 #'+t.customer_id:'')+'</div></div><div class="row-actions"><button class="btn sm" data-act="open-session" data-id="'+t.customer_id+'">查看客户</button><button class="btn sm ok" data-act="task-done" data-id="'+t.id+'">完成</button></div></div>';
+      '<div class="d">截止 '+esc(fmt(t.due_at)||'未设置')+(t.customer_id?(' · 客户 '+esc(t.customer_name||('#'+t.customer_id))+acctBadge(t.account)):'')+'</div></div><div class="row-actions"><button class="btn sm" data-act="open-session" data-id="'+t.customer_id+'">查看客户</button><button class="btn sm ok" data-act="task-done" data-id="'+t.id+'">完成</button></div></div>';
   }).join(''):'<div class="empty">今日暂无待办任务</div>';
   const funnel=st.funnel||[];
   const fmax=Math.max.apply(null,funnel.map(f=>f.total||0).concat([1]));
@@ -1427,25 +1534,36 @@ function refreshSourceFilters(){
 function listFilterValues(prefix){
   const chan=($('#'+prefix+'-chan')||{}).value||'';
   const src=($('#'+prefix+'-src')||{}).value||'';
-  return {chan,src};
+  const account=($('#'+prefix+'-account')||{}).value||'';
+  return {chan,src,account};
+}
+function refreshAccountFilters(){
+  const names=[...new Set([...((state.accounts||[]).map(String)),...((state.sessions||[]).map(s=>String(s.account||'').trim()))].filter(Boolean))].sort();
+  ['#session-account','#analysis-account'].forEach(sel=>{
+    const el=$(sel);if(!el)return;
+    const cur=el.value;
+    el.innerHTML='<option value="">全部账号</option>'+names.map(n=>'<option value="'+esc(n)+'"'+(cur===n?' selected':'')+'>'+esc(n)+'</option>').join('');
+    el.value=cur&&names.includes(cur)?cur:'';
+  });
 }
 
 function renderSessionsList(){
   const kw=($('#session-search').value||'').trim().toLowerCase();
-  const {chan,src}=listFilterValues('session');
+  const {chan,src,account}=listFilterValues('session');
   // 状态接口只带前 50 位客户；有关键字时用服务端全量搜索的结果
   const source=kw?(state.session_hits||[]):(state.sessions||[]);
   const list=source.filter(s=>
     (!chan||(s.channel||'')===chan)&&
     (!src||(s.customer_source||'')===src)&&
-    (!kw||((s.display_name||'')+' '+(s.stage||'')+' '+(s.customer_key||'')).toLowerCase().includes(kw)));
+    (!account||(s.account||'')===account)&&
+    (!kw||((s.display_name||'')+' '+(s.stage||'')+' '+(s.customer_key||'')+' '+(s.account||'')).toLowerCase().includes(kw)));
   $('#session-list').innerHTML=list.length?list.map(s=>{
     return '<button class="session-row '+(curCustomer===s.customer_id?'active':'')+'" data-act="open-session" data-id="'+s.customer_id+'">'+
       '<span class="avatar" style="background:'+avatarColor(s.display_name)+'">'+initials(s.display_name)+'</span>'+
-      '<span class="s-main"><span class="s-line"><b>'+esc(s.display_name||('客户 #'+s.customer_id))+'</b><span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span></span>'+
+      '<span class="s-main"><span class="s-line"><b>'+esc(s.display_name||('客户 #'+s.customer_id))+'</b><span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span>'+acctBadge(s.account)+'</span>'+
       '<span class="s-sub">'+esc(s.stage||'未标注')+' · '+esc(s.last_message||'暂无消息')+'</span></span>'+
       '<span class="temp '+tempClass(s.temperature)+'">'+s.temperature+'°</span></button>';
-  }).join(''):'<div class="empty">'+((kw||chan||src)?'没有匹配的客户（试试调整搜索或筛选）':'没有匹配的客户')+'</div>';
+  }).join(''):'<div class="empty">'+((kw||chan||src||account)?'没有匹配的客户（试试调整搜索或筛选）':'没有匹配的客户')+'</div>';
 }
 let _searchTimer=0;
 function scheduleSessionSearch(){
@@ -1484,7 +1602,7 @@ function renderChat(d){
   panel.dataset.customer=String(s.customer_id);
   const head='<div class="chat-head"><div class="chat-title"><span class="avatar" style="background:'+avatarColor(s.display_name)+'">'+initials(s.display_name)+'</span>'+
     '<div><h3>'+esc(s.display_name||('客户 #'+s.customer_id))+'</h3><div class="meta">'+
-    '<span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span> '+
+    '<span class="badge '+chClass(s.channel)+'">'+chLabel(s.channel)+'</span> '+acctBadge(s.account)+' '+
     (s.customer_source?'<span class="src-badge" title="客户来源"><i></i>'+esc(s.customer_source)+'</span> ':'')+
     '<span class="pill">'+esc(s.stage||'未标注')+'</span> '+
     '<span class="temp '+tempClass(s.temperature)+'">'+s.temperature+'°</span> '+(s.won?'<span class="badge b-wechat">已成交</span>':'')+(s.lost?'<span class="badge b-danger">已流失</span>':'')+
@@ -1520,7 +1638,7 @@ function renderChat(d){
   }).join(''):'<div class="empty">暂无对话记录，可在「存量导入」上传微信聊天截图或粘贴记录，也可在悬浮窗前台采集会话</div>';
   let taskHtml='';
   if(tasks.length){taskHtml='<div class="chat-task"><div style="flex:1">'+tasks.map(t=>'<div style="display:flex;align-items:center;gap:8px"><span style="flex:1">'+esc(t.title)+'</span><button class="btn sm" data-act="task-done" data-id="'+t.id+'">完成</button></div>').join('')+'</div></div>';}
-  const composer='<div class="composer"><textarea id="composer" placeholder="写下你准备发给客户的内容…"></textarea><div class="composer-bar"><span class="tip">本程序不代发：先复制到剪贴板，请手动粘贴到聊天窗口后再记录</span><button class="btn" data-act="composer-copy">复制内容</button><button class="btn primary" data-act="session-send">记录为已发送</button></div></div>';
+  const composer='<div class="composer"><textarea id="composer" data-draft="composer:'+esc(s.customer_id)+'" placeholder="写下你准备发给客户的内容…"></textarea><div class="composer-bar"><span class="tip">本程序不代发：先复制到剪贴板，请手动粘贴到聊天窗口后再记录</span><button class="btn" data-act="composer-copy">复制内容</button><button class="btn primary" data-act="session-send">记录为已发送</button></div></div>';
   panel.innerHTML=head+'<div class="chat-body" id="chat-body">'+taskHtml+body+'</div>'+composer;
   if(sameCustomer&&oldText)$('#composer').value=oldText;
   const cb=$('#chat-body');
@@ -1531,7 +1649,7 @@ async function doImportText(btn){
   const name=v('imp-name').trim()||'导入客户';const text=v('imp-text').trim();
   if(!text){toast('请粘贴聊天记录文本','err');return;}
   if(btn){btn.disabled=true;btn.innerHTML='<span class="loading"></span> 解析中';}
-  try{await api('/api/import/text',{name:name,transcript:text,channel:v('imp-channel'),source:'工作台粘贴',customer_source:v('imp-source')});toast('已生成摘要，等待确认入库','ok');$('#imp-text').value='';await loadState();}
+  try{await api('/api/import/text',{name:name,transcript:text,channel:v('imp-channel'),source:'工作台粘贴',customer_source:v('imp-source')});toast('已生成摘要，等待确认入库','ok');const ta=$('#imp-text');if(ta){ta.value='';draftClearEl(ta);}await loadState();}
   catch(e){toast(e.message,'err');}
   finally{if(btn){btn.disabled=false;btn.textContent='提交文本导入';}}
 }
@@ -1565,16 +1683,18 @@ function openPending(id){
     (variants?'<div class="field" style="margin-top:14px"><label>候选话术（对比后点「采用」填入下方）</label><div class="variant-grid">'+variants+'</div></div>':'')+
     '<div class="field" style="margin-top:14px"><label>回复内容（可编辑）</label><textarea id="pending-text" style="min-height:110px">'+esc(p.ai_reply||'')+'</textarea><div class="hint" style="margin-top:6px">步骤：点「复制话术」→ 到微信/企业微信窗口粘贴发送 → 回来点「已发送」记录出站，本程序不会替你发消息。</div></div>'+
     (risk?'<div class="muted" style="margin-top:10px;font-size:12px">建议：'+risk+'</div>':'');
-  openModal('待确认 · '+(p.customer_name||('客户 #'+p.customer_id)),
+  openModal('待确认 · '+(p.customer_name||('客户 #'+p.customer_id))+(p.account?('（账号 '+esc(p.account)+'）'):''),
     body,
-    '<button class="btn danger" data-act="reject-pending" data-id="'+p.id+'">拒绝</button><button class="btn" data-act="copy-pending" data-id="'+p.id+'">复制话术</button><button class="btn primary" data-act="approve-pending" data-id="'+p.id+'">已发送</button>');
+    '<button class="btn danger" data-act="reject-pending" data-id="'+p.id+'">拒绝</button><button class="btn" data-act="copy-pending" data-id="'+p.id+'">复制话术</button><button class="btn primary" data-act="approve-pending" data-id="'+p.id+'">已发送</button>','pending:'+p.id);
 }
 
-// 弹窗内优先取用户编辑后的文本，否则回退到队列里的 AI 建议
+// 弹窗内优先取用户编辑后的文本，其次取草稿，否则回退到队列里的 AI 建议
 function pendingText(id){
   // 弹窗只对应 curPending；列表上其他条目不能误用弹窗里的文本
   const ta=$('#pending-text');
   if(ta&&curPending&&Number(curPending.id)===Number(id)&&String(ta.value||'').trim())return ta.value;
+  const draft=draftGet('pending:'+id+':pending-text');
+  if(draft&&String(draft).trim())return draft;
   const p=pendingById(id);
   return p?(p.ai_reply||''):'';
 }
@@ -1608,12 +1728,107 @@ function renderImports(){
   const list=state.imports||[];
   $('#import-count').textContent=list.length?list.length+' 条待确认':'暂无待确认';
   $('#import-list').innerHTML=list.length?list.map(r=>{
-    return '<div class="row-item"><div class="row-main"><div class="t">'+esc(r.name||'未命名')+'<span class="badge '+chClass(r.channel)+'">'+chLabel(r.channel)+'</span>'+(r.customer_source?'<span class="src-badge"><i></i>'+esc(r.customer_source)+'</span>':'')+'<span class="pill">'+r.messages+' 条</span></div>'+
+    return '<div class="row-item"><div class="row-main"><div class="t">'+esc(r.name||'未命名')+'<span class="badge '+chClass(r.channel)+'">'+chLabel(r.channel)+'</span>'+acctBadge(r.account)+(r.customer_source?'<span class="src-badge"><i></i>'+esc(r.customer_source)+'</span>':'')+'<span class="pill">'+r.messages+' 条</span></div>'+
       '<div class="d">'+esc(r.stage||'未标注')+' · '+esc(r.intent||'意图未知')+' · '+r.temperature+'°<br><span class="dim">'+esc(r.source||'')+' · '+fmt(r.created_at)+'</span></div></div>'+
       '<div class="row-actions"><button class="btn sm" data-act="import-view" data-id="'+r.id+'">预览</button><button class="btn sm ok" data-act="import-approve" data-id="'+r.id+'">入库</button><button class="btn sm danger" data-act="import-reject" data-id="'+r.id+'">放弃</button></div></div>';
   }).join(''):'<div class="empty">暂无待确认的导入记录</div>';
 }
 
+// ---------------- 本机聊天记录一键导入（存量导入） ----------------
+const EXTRACT_STATUS={ready:['已就绪','b-wechat'],unsupported:['版本不支持','b-danger'],not_ready:['未就绪','b-brand'],unavailable:['工具不可用','b-danger']};
+async function loadExtractInfo(force){
+  const box=$('#extract-box');
+  if(box&&!state.extract)box.innerHTML='<div class="empty"><span class="loading"></span> 正在检测本机微信 / 企业微信数据…</div>';
+  try{
+    const info=await api('/api/extract/info',{refresh:!!force});
+    state.extract=info||{};
+    renderExtractPanel();
+  }catch(e){
+    if(box)box.innerHTML='<div class="empty">检测失败：'+esc(e.message||'未知错误')+'</div>';
+  }
+}
+function renderExtractPanel(){
+  const box=$('#extract-box');if(!box)return;
+  const info=state.extract||{};
+  const plat=info.platform_label||info.platform||'当前系统';
+  const sub=$('#extract-platform');
+  if(sub)sub.textContent='支持 Windows / macOS（苹果电脑） · 当前设备：'+plat+' · 仅导入 1v1 单聊 · 导入后自动写入客户档案并刷新项目数据';
+  const channels=info.channels||{};
+  const order=['wechat','wecom'];
+  const html=order.map(ch=>{
+    const c=channels[ch]||{name:ch,label:ch==='wechat'?'个人微信':'企业微信',status:'unavailable',message:'暂不支持',accounts:[]};
+    const st=EXTRACT_STATUS[c.status]||[c.status||'未知','b-gray'];
+    let h='<div class="extract-ch" data-channel="'+esc(ch)+'">'+
+      '<div class="extract-ch-head"><b>'+esc(c.label||chLabel(ch))+'</b><span class="badge '+st[1]+'">'+st[0]+'</span>'+
+      (c.version?'<span class="pill">版本 '+esc(c.version)+'</span>':'')+
+      '<span class="pill">支持 Windows / macOS（苹果电脑）</span></div>';
+    if(c.message)h+='<div class="hint" style="line-height:1.65">'+esc(c.message)+'</div>';
+    const accounts=Array.isArray(c.accounts)?c.accounts:[];
+    if(c.status==='ready'&&accounts.length){
+      h+='<div class="extract-accounts">'+accounts.map((a,i)=>
+        '<label class="extract-account"><input type="radio" name="extract-acc-'+esc(ch)+'" value="'+esc(a.id)+'"'+(i===0?' checked':'')+'>'+
+        '<span><b>'+esc(a.label||a.id)+'</b><small>'+(a.last_import_at?('上次导入 '+fmt(a.last_import_at)+' · 累计新增 '+Number(a.messages||0)+' 条'+(a.last_mode==='incremental'?' · 增量':'')):'尚未导入')+'</small></span></label>'
+      ).join('')+'</div>';
+      h+='<div class="extract-mode">'+
+        '<label><input type="radio" name="extract-mode-'+esc(ch)+'" value="full" checked>全量导入（完整历史）</label>'+
+        '<label><input type="radio" name="extract-mode-'+esc(ch)+'" value="incremental">增量更新（只补新消息）</label></div>';
+      h+='<div class="extract-actions"><button class="btn primary sm" data-act="extract-run" data-channel="'+esc(ch)+'">一键导入</button>'+
+        '<span class="extract-note">只导入 1v1 单聊；群聊、公众号、系统消息自动跳过；导入后的记录仅作历史上下文，不会自动发送消息。</span></div>';
+      if(c.last_run&&c.last_run.status&&c.last_run.status!=='running'){
+        h+='<div class="extract-note">最近一次：'+esc(c.last_run.mode==='incremental'?'增量更新':'全量导入')+' · '+(c.last_run.status==='ok'?'成功':(c.last_run.status==='partial'?'部分成功':'失败'))+' · 新增 '+Number(c.last_run.new_messages||0)+' 条'+(c.last_run.error?' · '+esc(String(c.last_run.error).slice(0,120)):'')+'</div>';
+      }
+    }else if(c.status==='unsupported'){
+      h+='<div class="extract-actions"><button class="btn sm" data-act="extract-manual" data-channel="'+esc(ch)+'">改用文本 / 截图上传</button></div>';
+    }else if(c.status!=='ready'){
+      h+='<div class="extract-actions"><button class="btn sm" data-act="extract-scan">重新检测</button><button class="btn sm" data-act="extract-manual" data-channel="'+esc(ch)+'">改用文本 / 截图上传</button></div>';
+    }
+    h+='</div>';
+    return h;
+  }).join('');
+  box.innerHTML='<div class="extract-grid">'+html+'</div>';
+}
+function extractUnsupportedModal(channel,message){
+  const ch=channel==='wechat'?'个人微信':'企业微信';
+  openModal(ch+'暂不支持一键导入',
+    '<div class="field"><label>当前版本暂不支持自动读取</label><div class="hint" style="line-height:1.8">'+esc(message||'当前客户端版本暂不支持自动提取本机聊天记录。')+'</div></div>'+
+    '<div class="field" style="margin-top:12px"><label>请改用以下方式上传</label><ul style="margin:0 0 0 18px;padding:0;line-height:1.9"><li>把与客户的 1v1 聊天记录逐屏<strong>截图</strong>，用「上传截图识别」导入</li><li>复制聊天文字，用「粘贴聊天记录」导入</li><li>两条路径都会先进入待确认队列，核对无误后再入库</li></ul></div>',
+    '<button class="btn" data-act="close-modal">关闭</button><button class="btn" data-act="extract-use-text">粘贴文本上传</button><button class="btn primary" data-act="guide-shot" data-origin="extract">去上传截图</button>','extract-unsupported');
+}
+async function doExtractRun(btn){
+  const channel=btn&&btn.dataset?btn.dataset.channel:'';
+  const card=btn&&btn.closest?btn.closest('.extract-ch'):null;
+  const accEl=card?card.querySelector('input[name="extract-acc-'+channel+'"]:checked'):null;
+  const modeEl=card?card.querySelector('input[name="extract-mode-'+channel+'"]:checked'):null;
+  const account=accEl?accEl.value:'';
+  const mode=modeEl?modeEl.value:'full';
+  if(!account){toast('请先选择要导入的账号','err');return;}
+  if(!confirm('确认从本机'+chLabel(channel)+'账号「'+account+'」'+(mode==='incremental'?'增量更新':'全量导入')+' 1v1 聊天记录？\n\n只读取单聊记录；导出后自动写入客户档案与聊天记录，不会发送任何消息。'))return;
+  const oldText=btn.textContent;
+  btn.disabled=true;btn.innerHTML='<span class="loading"></span> 正在读取并入库…';
+  try{
+    const r=await api('/api/extract/run',{channel:channel,account:account,mode:mode});
+    let msg='导入完成：'+Number(r.new_customers||0)+' 位新客户 / '+Number(r.new_messages||0)+' 条新消息';
+    if(r.note)msg+='（'+r.note+'）';
+    toast(msg,'ok');
+    if(Array.isArray(r.warnings)&&r.warnings.length){
+      openModal('导入完成，但有部分提示','<div class="hint" style="margin-bottom:10px">已成功写入 '+Number(r.new_messages||0)+' 条消息；以下会话已跳过：</div><div style="max-height:42vh;overflow:auto">'+r.warnings.map(w=>'<div class="note" style="margin-bottom:6px">'+esc(w)+'</div>').join('')+'</div>','<button class="btn primary" data-act="close-modal">知道了</button>');
+    }
+    await loadState();
+    await loadExtractInfo(true);
+  }catch(e){
+    const msg=e.message||'一键导入失败';
+    if(e.code==='unsupported_version')extractUnsupportedModal(channel,msg);
+    else toast(msg,'err');
+  }finally{btn.disabled=false;btn.textContent=oldText;}
+}
+
+function applyKbMode(mode){
+  $$('#kb-mode .seg-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  const tw=$('#kb-text-wrap'),uw=$('#kb-url-wrap'),fw=$('#kb-file-wrap');
+  if(tw)tw.style.display=mode==='text'?'':'none';
+  if(uw)uw.style.display=mode==='url'?'':'none';
+  if(fw)fw.style.display=mode==='file'?'':'none';
+}
 function renderKnowledge(){
   // 下拉选项：投喂主题与目标智能体
   const agents=state.knowledgeAgents||[];
@@ -1734,7 +1949,7 @@ function csv(v){return Array.isArray(v)?v.join('，'):(v||'');}
 
 // ---------------- 客户分析 ----------------
 const DIM_ORDER=['identity','need','pain','budget','authority','objection','risk','temperature','stage','next_move','evidence','unknowns'];
-const REASON_LABEL={cached:'来自缓存',init:'首次生成',note:'已按补充信息修订',manual:'手动重新分析'};
+const REASON_LABEL={cached:'来自缓存',init:'首次生成',note:'已按补充信息修订',manual:'手动重新分析',not_generated:'尚未分析'};
 const CF_LABEL={high:'高',mid:'中',low:'低',unknown:'暂无法判断'};
 
 function analysisRows(){
@@ -1743,6 +1958,7 @@ function analysisRows(){
     id:(c.id!=null?c.id:c.customer_id),
     name:c.display_name||c.name||'',
     channel:c.channel,
+    account:c.account||'',
     stage:c.stage||'',
     temperature:c.temperature,
     customer_source:c.customer_source||'',
@@ -1778,18 +1994,19 @@ function renderAnalysisList(){
   renderStageTimeline();
   const all=analysisRows();
   const kw=($('#analysis-search').value||'').trim().toLowerCase();
-  const {chan,src}=listFilterValues('analysis');
+  const {chan,src,account}=listFilterValues('analysis');
   const list=all.filter(c=>
     (!analysisStageFilter||stageKey(c)===analysisStageFilter)&&
     (!chan||(c.channel||'')===chan)&&
     (!src||(c.customer_source||'')===src)&&
-    (!kw||((c.name||'')+' '+(c.stage||'')+' '+chLabel(c.channel)).toLowerCase().includes(kw)));
-  const cnt=$('#analysis-count');if(cnt)cnt.textContent=(analysisStageFilter||chan||src||kw)?('筛选后 '+list.length+' / 共 '+all.length+' 位客户'):('共 '+all.length+' 位客户');
+    (!account||(c.account||'')===account)&&
+    (!kw||((c.name||'')+' '+(c.stage||'')+' '+chLabel(c.channel)+' '+(c.account||'')).toLowerCase().includes(kw)));
+  const cnt=$('#analysis-count');if(cnt)cnt.textContent=(analysisStageFilter||chan||src||account||kw)?('筛选后 '+list.length+' / 共 '+all.length+' 位客户'):('共 '+all.length+' 位客户');
   box.innerHTML=list.length?list.map(c=>
     '<button class="session-row '+(curAnalysis===c.id?'active':'')+'" data-act="analysis-pick" data-id="'+c.id+'">'+
       '<span class="avatar" style="background:'+avatarColor(c.name)+'">'+initials(c.name)+'</span>'+
       '<span class="s-main"><span class="s-line"><b>'+esc(c.name||('客户 #'+c.id))+'</b>'+
-      '<span class="badge '+chClass(c.channel)+'">'+chLabel(c.channel)+'</span></span>'+
+      '<span class="badge '+chClass(c.channel)+'">'+chLabel(c.channel)+'</span>'+acctBadge(c.account)+'</span>'+
       '<span class="s-sub">'+esc(c.stage||'未标注')+(c.messages!=null?(' · '+c.messages+' 条消息'):'')+'</span></span>'+
       '<span class="temp '+tempClass(c.temperature)+'">'+(Number(c.temperature)||0)+'°</span></button>').join('')
     :'<div class="empty">没有匹配的客户</div>';
@@ -1814,7 +2031,7 @@ async function loadAnalysis(){
     return;
   }
   const row=analysisRows().filter(c=>c.id===curAnalysis)[0]||{};
-  if(sub)sub.textContent=row.name?('客户：'+row.name):'';
+  if(sub)sub.textContent=row.name?('客户：'+row.name+(row.account?(' · 账号 '+row.account):'')):'';
   renderAnalysisLoading();
   try{renderAnalysisResult(await api('/api/customer/'+curAnalysis+'/analysis'));}
   catch(e){if(sub)sub.textContent='';if(box)box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
@@ -1911,7 +2128,10 @@ function renderAnalysisResult(r){
             lc.lost?'<span class="badge b-danger">已流失</span>':'',
             '<span class="badge b-gray">'+(Number(lc.temperature)||0)+'°</span>'].filter(Boolean).join(' ');
   // 核心结论
-  let h='<div class="a-group wide" style="margin-bottom:10px">'+
+  const analysisHint=!d.updated_at
+    ? '<div class="hint" style="margin-bottom:10px;line-height:1.7">尚未分析：打开页面不会自动调用模型；点击右上角「重新分析」后才会生成客户画像与结论。</div>'
+    : (d.stale?'<div class="hint" style="margin-bottom:10px;line-height:1.7">检测到新的聊天记录或补充信息；点击右上角「重新分析」更新结论。</div>':'');
+  let h=analysisHint+'<div class="a-group wide" style="margin-bottom:10px">'+
     '<div class="a-group-h">核心结论</div>'+
     summaryHtml(d.summary)+
     '<div class="ag-meta" style="margin-top:8px">'+st+
@@ -1962,6 +2182,7 @@ function renderAnalysisResult(r){
   const src=row.customer_source||lc.customer_source||'';
   h+='<div class="section-title" style="margin-top:14px">渠道与生命周期</div><div class="a-group"><div class="a-kv">'+
     aKV('渠道',esc(ch.display_name||chLabel(ch.name))+(ch.confirmed===false?'<span class="muted" style="font-size:11px">（未确认）</span>':''))+
+    aKV('所属账号',(ch.account||row.account)?acctBadge(ch.account||row.account):'<span class="muted">未指定</span>')+
     aKV('客户来源',src?'<span class="src-badge"><i></i>'+esc(src)+'</span>':'<span class="muted">未指定</span>')+
     aKV('阶段',esc(lc.stage||'—'))+
     aKV('温度','<span class="temp '+tempClass(lc.temperature)+'">'+(Number(lc.temperature)||0)+'°</span>')+
@@ -1980,7 +2201,7 @@ function renderAnalysisResult(r){
       '<button class="btn sm" data-act="note-del" data-id="'+n.id+'">删除</button></div>').join('')
     :'<div class="muted" style="font-size:12.5px;margin-bottom:10px">写下你知道但聊天里没有的事实（预算已审批、决策人是老板等），补充后结论会立即修订。</div>';
   h+='<div class="field" style="margin-top:6px"><label>补充客户信息</label>'+
-    '<textarea id="note-input" style="min-height:76px" placeholder="如：预算已审批 / 决策人是老板 / 下周再来询价"></textarea>'+
+    '<textarea id="note-input" data-draft="note:'+esc(curAnalysis==null?'':curAnalysis)+'" style="min-height:76px" placeholder="如：预算已审批 / 决策人是老板 / 下周再来询价"></textarea>'+
     '<span class="hint">补充后点按钮会立即重新修订分析结论</span></div>';
   h+='<div style="margin-top:10px"><button class="btn sm primary" data-act="note-add">添加并修订结论</button></div>';
   $('#analysis-body').innerHTML=h;
@@ -2047,6 +2268,7 @@ function renderAgent(data,feedRes){
   // 打法库
   const feedBox=$('#agent-feed-box');
   if(feedBox&&box){
+    feedBox.dataset.draftScope='agent-feed:'+(a.id||'');
     const pc=$('#agent-playbook-count');if(pc)pc.textContent='生效 '+active.length+' 条 / 共 '+items.length+' 条';
     const keep=feedRes?'':(v('ag-item')||'');
     let fh='<div class="section-title">手动新增打法</div>';
@@ -2092,7 +2314,7 @@ function openAgentModal(a){
     fld('禁忌','am-avoid',a.avoid||'',{full:true,area:true,h:56})+
   '</div>';
   openModal(a.id?'编辑智能体':'新增智能体',body,
-    '<button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-agent-save" data-id="'+esc(a.id||'')+'">保存</button>');
+    '<button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-agent-save" data-id="'+esc(a.id||'')+'">保存</button>','agent-modal:'+(a.id||'new'));
 }
 
 // ---------------- 客户资料全维度编辑 ----------------
@@ -2115,6 +2337,7 @@ function openSessionEdit(){
   const modeOpts=[['','未标注']].concat(modeVals.map(m=>[String(m),modeLabel(String(m))]));
   const body='<div class="form-grid">'+
     fld('客户名称','se-display_name',s.display_name||'')+
+    fld('所属账号','se-account',s.account||'',{ph:'一键导入自动写入；也可手动填写',hint:'用于区分同一渠道下的多个微信 / 企业微信账号'})+
     '<div class="field"><label>所属渠道</label><select id="se-channel">'+[['wecom','企业微信'],['wechat','个人微信']].map(o=>'<option value="'+o[0]+'"'+(String(s.channel||'')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
     '<div class="field full"><label>客户来源</label><div style="display:flex;gap:8px"><select id="se-customer_source" style="flex:1">'+sourceOptions(s.customer_source||'')+'</select><button class="btn sm" data-act="source-manager">管理来源</button></div></div>'+
     fld('客户标识 customer_key','se-customer_key',s.customer_key||'')+
@@ -2134,7 +2357,7 @@ function openSessionEdit(){
     chk('已流失','se-lost',!!s.lost)+
   '</div>';
   openModal('编辑客户资料',body,
-    '<button class="btn danger" style="margin-right:auto" data-act="session-delete">删除客户</button><button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-session-save">保存资料</button>');
+    '<button class="btn danger" style="margin-right:auto" data-act="session-delete">删除客户</button><button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-session-save">保存资料</button>','session-edit:'+curCustomer);
 }
 
 async function loadSettings(){
@@ -2149,7 +2372,6 @@ function grp(id,title,body){
 function renderSettings(s){
   const m=s.models||{},b=s.business||{},n=s.notify||{},th=s.thresholds||{};
   window.__assistEnabled = !(s.assist && s.assist.enabled === false);
-  const wc=(s.channels||{}).wecom||{},wt=(s.channels||{}).wechat||{};
   $('#settings-box').innerHTML=
     grp('models','模型接入',
       '<div class="form-grid">'+
@@ -2167,19 +2389,6 @@ function renderSettings(s){
         fld('目标客户画像','set-icp',b.icp,{full:true,area:true})+
         fld('价格政策','set-price_policy',b.price_policy,{full:true,area:true,hint:'写清楚报价规则、可让幅度与底线，价格越权的拦截依据来自这里'})+
         fld('其他','set-extra',b.extra,{full:true,area:true,hint:'补充给模型的业务背景，例如交期、产能、案例、售后承诺等'})+
-      '</div>')+
-    grp('channels','渠道接入',
-      '<div class="hint" style="margin:12px 0 10px;font-size:12.5px">企业微信走桌面自动化（截图 OCR 采集，仅供悬浮窗「采集会话」手动触发，需 Windows 企业微信已登录、安装 pywin32 / rapidocr_onnxruntime，且采集时聊天窗口必须处于前台）；个人微信走 wxauto（需 Windows 微信已登录，采集时聊天窗口必须处于前台）。窗口不在前台、被遮挡或读取不到内容时会弹窗说明原因，不会读取后台窗口信息或捏造内容。两个渠道都不会被程序自动轮询采集，也不会被程序用来发送消息。更推荐直接截图聊天记录后在「存量导入」上传识别。文件桥仅用于调试。</div>'+
-      '<div class="form-grid">'+
-        selFld('企业微信接入方式','set-wecom_backend',wc.backend||'filebridge',[['auto','桌面自动化（真实，截图 OCR）'],['filebridge','文件桥（调试）']])+
-        fld('窗口类名','set-wecom_window_class',wc.window_class,{ph:'WeWorkWindow'})+
-        fld('窗口标题关键字','set-wecom_window_title_hint',wc.window_title_hint,{ph:'企业微信'})+
-        fld('OCR 最低置信度','set-wecom_ocr_min_confidence',wc.ocr_min_confidence,{num:true,hint:'识别置信度低于该值的文本会被丢弃'})+
-        selFld('个人微信接入方式','set-wechat_backend',wt.backend||'auto',[['auto','自动（wxauto 失效时无感降级到截图 OCR）'],['wxauto','wxauto 桌面自动化（真实）'],['ocr','截图 OCR 备选'],['filebridge','文件桥（调试）']])+
-      '</div>'+
-      '<div style="display:flex;gap:10px;margin-top:12px">'+
-        '<button class="btn" data-act="test-channel" data-channel="wecom">测试企业微信连接</button>'+
-        '<button class="btn" data-act="test-channel" data-channel="wechat">测试个人微信连接</button>'+
       '</div>')+
     grp('assist','AI 悬浮助手',
       chk('开启常驻悬浮窗','set-assist_enabled',!s.assist||s.assist.enabled!==false,'勾选或取消立即生效，无需再点保存；关闭后悬浮窗隐藏，会话采集与话术生成不可用')+
@@ -2209,15 +2418,11 @@ async function saveSettings(){
     business:{brand:v('set-brand'),offer:v('set-offer'),icp:v('set-icp'),price_policy:v('set-price_policy'),extra:v('set-extra')},
     notify:{webhook_url:v('set-webhook_url'),dry_run:vc('set-notify_dry_run')},
     thresholds:{base_temp:v('set-base_temp'),sales_temp:v('set-sales_temp'),closing_temp:v('set-closing_temp')},
-    assist:{enabled:vc('set-assist_enabled'),channel:v('set-assist_channel')},
-    channels:{
-      wecom:{backend:v('set-wecom_backend'),window_class:v('set-wecom_window_class'),window_title_hint:v('set-wecom_window_title_hint'),ocr_min_confidence:v('set-wecom_ocr_min_confidence')},
-      wechat:{backend:v('set-wechat_backend')}
-    }
+    assist:{enabled:vc('set-assist_enabled'),channel:v('set-assist_channel')}
   };
   const wasAssistOn = window.__assistEnabled !== false;
   const assistEnabled = vc('set-assist_enabled');
-  try{const s=await api('/api/settings',payload);renderSettings(s);settingsLoaded=true;
+  try{const s=await api('/api/settings',payload);clearWhere(k=>k.indexOf('set-')===0);renderSettings(s);settingsLoaded=true;
     const applied=!(s.assist&&s.assist.applied===false);
     toast(applied?'设置已保存并生效':'设置已保存，但悬浮窗未能即时显示/隐藏，请用上方开关重试','ok');
     loadState();
@@ -2246,7 +2451,7 @@ async function openCallScript(){
       selFld('通话结果','log-outcome','',[['','请选择'],['connected','已接通'],['no_answer','未接通'],['callback','约定回访'],['deal','达成意向']])+
       fld('时长（分钟）','log-duration','',{num:true})+'</div>';
     openModal('电话逐字稿 · '+(curSession.display_name||''),body,
-      '<button class="btn" data-act="close-modal">关闭</button><button class="btn primary" data-act="modal-log-call">保存通话记录</button>');
+      '<button class="btn" data-act="close-modal">关闭</button><button class="btn primary" data-act="modal-log-call">保存通话记录</button>','logcall:'+curCustomer);
   }catch(e){toast(e.message,'err');}
 }
 
@@ -2325,7 +2530,7 @@ async function handleAction(act,el){
   if(act==='reject-pending'){await rejectPending(el.dataset.id);return;}
   if(act==='use-variant'){
     const p=curPending||{};const idx=Number(el.dataset.idx);const vv=(p.variants||[])[idx];
-    if(vv&&$('#pending-text')){$('#pending-text').value=vv.text||'';curPendingVariant=String(vv.label||('版本 '+(idx+1)));}
+    if(vv&&$('#pending-text')){const pta=$('#pending-text');pta.value=vv.text||'';draftSaveEl(pta);curPendingVariant=String(vv.label||('版本 '+(idx+1)));}
     return;
   }
   if(act==='task-done'){
@@ -2340,7 +2545,7 @@ async function handleAction(act,el){
   }
   if(act==='session-opening'){
     el.disabled=true;const old=el.textContent;el.innerHTML='<span class="loading"></span> 生成中';
-    try{const r=await api('/api/opening/'+curCustomer,{});const ta=$('#composer');if(ta){ta.value=r.opening||'';ta.focus();}toast('开场白已生成，可编辑后复制，再手动粘贴发送','ok');}
+    try{const r=await api('/api/opening/'+curCustomer,{});const ta=$('#composer');if(ta){ta.value=r.opening||'';draftSaveEl(ta);ta.focus();}toast('开场白已生成，可编辑后复制，再手动粘贴发送','ok');}
     catch(e){toast(e.message,'err');}finally{el.disabled=false;el.textContent=old;}return;
   }
   if(act==='session-call'){await openCallScript();return;}
@@ -2357,6 +2562,7 @@ async function handleAction(act,el){
     const ok=await copyText(text);
     try{
       await api('/api/send',{customer_id:curCustomer,text:text});
+      if(ta){ta.value='';draftClearEl(ta);}
       toast(ok?'话术已复制，请手动粘贴发送；本条已记录为人工发送':'复制失败，请手动选中文本发送；本条已记录为人工发送','ok');
       await openSession(curCustomer);
     }catch(e){toast(e.message,'err');}return;
@@ -2364,11 +2570,11 @@ async function handleAction(act,el){
   if(act==='session-won'){
     const body='<div class="form-grid">'+fld('成交金额','won-amount',(curSession&&curSession.deal_amount)||'',{num:true})+
       fld('成交日期','won-date',new Date().toISOString().slice(0,10))+'</div>'+fld('备注','won-note','',{full:true,area:true});
-    openModal('标记成交 · '+(curSession.display_name||''),body,'<button class="btn" data-act="close-modal">取消</button><button class="btn ok" data-act="modal-won">确认成交</button>');return;
+    openModal('标记成交 · '+(curSession.display_name||''),body,'<button class="btn" data-act="close-modal">取消</button><button class="btn ok" data-act="modal-won">确认成交</button>','won:'+curCustomer);return;
   }
   if(act==='session-lost'){
     const body=fld('流失原因','lost-reason','',{full:true,ph:'如：价格、交期、选了竞品'})+fld('备注','lost-note','',{full:true,area:true});
-    openModal('标记流失 · '+(curSession.display_name||''),body,'<button class="btn" data-act="close-modal">取消</button><button class="btn danger" data-act="modal-lost">确认流失</button>');return;
+    openModal('标记流失 · '+(curSession.display_name||''),body,'<button class="btn" data-act="close-modal">取消</button><button class="btn danger" data-act="modal-lost">确认流失</button>','lost:'+curCustomer);return;
   }
   if(act==='modal-won'){
     try{await api('/api/won/'+curCustomer,{amount:v('won-amount'),deal_date:v('won-date'),note:v('won-note')});toast('已记录成交','ok');closeModal();await loadState();await openSession(curCustomer);}catch(e){toast(e.message,'err');}return;
@@ -2389,15 +2595,28 @@ async function handleAction(act,el){
   }
   if(act==='guide-import-confirm'){closeModal();await doImportText(null);return;}
   if(act==='guide-recapture-confirm'){closeModal();await doRecapture(null);return;}
+  if(act==='extract-scan'||act==='extract-start'){await loadExtractInfo(true);return;}
+  if(act==='extract-run'){await doExtractRun(el);return;}
+  if(act==='extract-manual'){
+    const ch=el.dataset.channel||'';
+    extractUnsupportedModal(ch, '当前环境暂时无法直接读取本机'+ (ch==='wechat'?'个人微信':'企业微信') +'记录，请改用下面的文本或截图上传方式。');
+    return;
+  }
+  if(act==='extract-use-text'){
+    closeModal();switchView('imports');
+    const ta=$('#imp-text');if(ta){ta.scrollIntoView({block:'center'});ta.focus();}
+    toast('请把聊天记录粘贴到下方文本框后提交','ok');
+    return;
+  }
   if(act==='guide-shot'){
     const origin=el.dataset.origin||'';
     if(origin==='recapture'){
       const s=(curSession&&curSession.session)||curSession||{};
-      if(s.display_name&&$('#imp-name'))$('#imp-name').value=s.display_name;
-      if(s.channel&&$('#imp-channel'))$('#imp-channel').value=s.channel;
+      if(s.display_name&&$('#imp-name')){$('#imp-name').value=s.display_name;draftSaveEl($('#imp-name'));}
+      if(s.channel&&$('#imp-channel')){$('#imp-channel').value=s.channel;draftSaveEl($('#imp-channel'));}
       if(s.customer_source&&$('#imp-source')){
         const opt=Array.from($('#imp-source').options||[]).find(o=>o.value===s.customer_source);
-        if(opt)$('#imp-source').value=s.customer_source;
+        if(opt){$('#imp-source').value=s.customer_source;draftSaveEl($('#imp-source'));}
       }
     }
     closeModal();switchView('imports');
@@ -2417,18 +2636,19 @@ async function handleAction(act,el){
     const box=$('#src-rows');if(!box)return;
     const tmp=document.createElement('div');tmp.innerHTML=sourceRow('','','');
     const row=tmp.firstElementChild;if(row)box.appendChild(row);
+    saveSourceDraft();
     return;
   }
   if(act==='source-del-row'){
     const row=el.closest('.src-row');if(!row)return;
     const old=(row.dataset.old||'').trim();const name=(row.querySelector('.src-name')?.value||old||'').trim();
-    if(!old){row.remove();return;}
+    if(!old){row.remove();saveSourceDraft();return;}
     if(!confirm('确定删除客户来源「'+name+'」？已有客户上的来源标记不会被清空。'))return;
     try{
       const r=await api('/api/customer-sources/delete',{name:old});
       if(r.ok===false){toast(r.error||'删除失败','err');return;}
       state.customer_sources=r.customer_sources||[];
-      row.remove();renderImportSources();toast('已删除来源','ok');
+      row.remove();saveSourceDraft();renderImportSources();toast('已删除来源','ok');
     }catch(e){toast(e.message,'err');}return;
   }
   if(act==='source-save-all'){
@@ -2450,16 +2670,13 @@ async function handleAction(act,el){
         last=r;
       }
       state.customer_sources=(last&&last.customer_sources)||state.customer_sources;
-      closeModal();renderImportSources();await loadState();toast('客户来源已保存','ok');
+      draftClear('srcmgr');closeModal();renderImportSources();await loadState();toast('客户来源已保存','ok');
     }catch(e){toast(e.message,'err');}finally{el.disabled=false;el.textContent=oldTxt;}return;
   }
   if(act==='kb-mode'){
     const mode=el.dataset.mode||'text';
-    $$('#kb-mode .seg-btn').forEach(b=>b.classList.toggle('active',b===el));
-    const tw=$('#kb-text-wrap'),uw=$('#kb-url-wrap'),fw=$('#kb-file-wrap');
-    if(tw)tw.style.display=mode==='text'?'':'none';
-    if(uw)uw.style.display=mode==='url'?'':'none';
-    if(fw)fw.style.display=mode==='file'?'':'none';
+    applyKbMode(mode);
+    try{localStorage.setItem('hh-kb-mode',mode);}catch(e){}
     return;
   }
   if(act==='knowledge-feed'){
@@ -2499,8 +2716,8 @@ async function handleAction(act,el){
     try{
       const r=await api('/api/knowledge/feed',payload);
       if(r.ok===false){toast(r.error||'投喂失败','err');if(r.feed||r.auto)applyKnowledge(r);return;}
-      if(mode==='text'){const ta=$('#kb-text');if(ta)ta.value='';}
-      if(mode==='url'){const ua=$('#kb-url');if(ua)ua.value='';}
+      if(mode==='text'){const ta=$('#kb-text');if(ta){ta.value='';draftClearEl(ta);}}
+      if(mode==='url'){const ua=$('#kb-url');if(ua){ua.value='';draftClearEl(ua);}}
       applyKnowledge(r);toast('已投喂并入库'+(r.learned?'，沉淀 '+r.learned+' 条打法':''),'ok');
     }catch(e){toast(e.message,'err');}finally{el.disabled=false;el.textContent=oldTxt;}return;
   }
@@ -2510,24 +2727,16 @@ async function handleAction(act,el){
     try{const r=await api('/api/knowledge/'+id+'/delete',{});applyKnowledge(r);toast('已删除','ok');}catch(e){toast(e.message,'err');}return;
   }
   if(act==='settings-save'){await saveSettings();return;}
-  if(act==='settings-reload'){await loadSettings();toast('已重新载入','ok');return;}
-  if(act==='test-channel'){
-    const ch=el.dataset.channel||'';const old=el.textContent;
-    el.disabled=true;el.textContent='测试中…';
-    try{const r=await api('/api/channels/test',{channel:ch});toast((r.ok?'连接成功：':'连接失败：')+(r.detail||''),r.ok?'ok':'err');}
-    catch(e){toast(e.message,'err');}
-    finally{el.disabled=false;el.textContent=old;}
-    return;
-  }
+  if(act==='settings-reload'){clearWhere(k=>k.indexOf('set-')===0);await loadSettings();toast('已重新载入','ok');return;}
   if(act==='rp-start'){
-    try{const r=await api('/api/roleplay/start',{scenario:v('rp-scenario'),difficulty:v('rp-difficulty')});state.roleplay=r.roleplay;renderRoleplay();toast('陪练已开始','ok');}catch(e){toast(e.message,'err');}return;
+    try{const r=await api('/api/roleplay/start',{scenario:v('rp-scenario'),difficulty:v('rp-difficulty')});state.roleplay=r.roleplay;const t=$('#rp-text');if(t)t.value='';draftClear('rp-text');renderRoleplay();toast('陪练已开始','ok');}catch(e){toast(e.message,'err');}return;
   }
   if(act==='rp-reply'){
     const text=v('rp-text').trim();if(!text){toast('请输入你的回复','err');return;}
-    try{const r=await api('/api/roleplay/reply',{text:text});state.roleplay=r.roleplay;renderRoleplay();const t=$('#rp-text');if(t)t.focus();}catch(e){toast(e.message,'err');}return;
+    try{const r=await api('/api/roleplay/reply',{text:text});state.roleplay=r.roleplay;const t0=$('#rp-text');if(t0)t0.value='';draftClear('rp-text');renderRoleplay();const t=$('#rp-text');if(t)t.focus();}catch(e){toast(e.message,'err');}return;
   }
   if(act==='rp-finish'){
-    try{const r=await api('/api/roleplay/finish',{});state.roleplay=r.roleplay;renderRoleplay();toast('评分完成','ok');}catch(e){toast(e.message,'err');}return;
+    try{const r=await api('/api/roleplay/finish',{});state.roleplay=r.roleplay;const t0=$('#rp-text');if(t0)t0.value='';draftClear('rp-text');renderRoleplay();toast('评分完成','ok');}catch(e){toast(e.message,'err');}return;
   }
   if(act==='open-analysis'){curAnalysis=curCustomer;switchView('analysis');return;}
   if(act==='analysis-pick'){curAnalysis=Number(el.dataset.id);renderAnalysisList();loadAnalysis();return;}
@@ -2552,7 +2761,7 @@ async function handleAction(act,el){
     el.disabled=true;const old=el.textContent;el.innerHTML='<span class="loading"></span> 修订中';
     try{
       await api('/api/customer/'+curAnalysis+'/notes',{body:txt});
-      const ta=$('#note-input');if(ta)ta.value='';
+      const ta=$('#note-input');if(ta){ta.value='';draftClearEl(ta);}
       await loadAnalysis();toast('已补充，结论已修订','ok');
     }catch(e){toast(e.message,'err');el.disabled=false;el.textContent=old;}
     return;
@@ -2612,7 +2821,7 @@ async function handleAction(act,el){
     try{
       const r=await api('/api/agent/add',{body:body,topic:v('ag-item-topic').trim(),agent_id:ag.id||''});
       if(r.ok===false){toast(r.error||'添加失败','err');el.disabled=false;el.textContent='手动添加打法';return;}
-      renderAgent(r);toast('已添加打法','ok');
+      clearScope('agent-feed:'+(ag.id||''));renderAgent(r);toast('已添加打法','ok');
     }catch(e){toast(e.message,'err');el.disabled=false;el.textContent='手动添加打法';}
     return;
   }
@@ -2639,6 +2848,7 @@ async function handleAction(act,el){
     try{
       const r=await api('/api/session/'+cid+'/delete',{});
       if(r&&r.ok===false){toast(r.error||'删除失败','err');el.disabled=false;el.textContent='确认删除';return;}
+      clearCustomerDrafts(cid);
       closeModal();curCustomer=0;curSession=null;
       const panel=$('#chat-panel');if(panel){panel.dataset.customer='';panel.innerHTML='<div class="empty" style="margin:auto">从左侧选择一位客户查看会话</div>';}
       await loadState();renderSessionsList();toast('客户及全部资料已删除','ok');
@@ -2649,7 +2859,7 @@ async function handleAction(act,el){
     const mid=el.dataset.id;const raw=el.dataset.body||'';
     openModal('编辑消息',
       '<div class="field"><label>消息内容</label><textarea id="msg-edit-text" style="min-height:120px">'+esc(raw)+'</textarea><span class="hint">仅修改本程序记录的会话文本，不会改动微信 / 企业微信里的原始消息。</span></div>',
-      '<button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-msg-save" data-id="'+mid+'">保存修改</button>');
+      '<button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="modal-msg-save" data-id="'+mid+'">保存修改</button>','msg-edit:'+mid);
     return;
   }
   if(act==='modal-msg-save'){
@@ -2699,6 +2909,7 @@ async function handleAction(act,el){
     const payload={
       display_name:v('se-display_name').trim(),
       channel:v('se-channel'),
+      account:v('se-account').trim(),
       customer_source:v('se-customer_source'),
       customer_key:v('se-customer_key').trim(),
       stage:v('se-stage').trim(),
@@ -2739,10 +2950,17 @@ document.addEventListener('toggle',e=>{
   if(!d||!d.dataset||!d.dataset.group)return;
   if(d.open)settingsOpen.add(d.dataset.group);else settingsOpen.delete(d.dataset.group);
 },true);
-document.addEventListener('input',e=>{if(e.target.id==='session-search'){renderSessionsList();scheduleSessionSearch();}if(e.target.id==='analysis-search')renderAnalysisList();if(e.target.id==='ask-input'){const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,132)+'px';}});
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.tagName&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))draftSaveEl(e.target);
+  if(e.target.closest&&e.target.closest('#src-rows'))saveSourceDraft();
+  if(e.target.id==='session-search'){renderSessionsList();scheduleSessionSearch();}
+  if(e.target.id==='analysis-search')renderAnalysisList();
+  if(e.target.id==='ask-input'){const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,132)+'px';}
+});
 document.addEventListener('change',e=>{
-  if(e.target.id==='session-chan'||e.target.id==='session-src')renderSessionsList();
-  if(e.target.id==='analysis-chan'||e.target.id==='analysis-src')renderAnalysisList();
+  if(e.target&&e.target.tagName&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))draftSaveEl(e.target);
+  if(e.target.id==='session-chan'||e.target.id==='session-src'||e.target.id==='session-account')renderSessionsList();
+  if(e.target.id==='analysis-chan'||e.target.id==='analysis-src'||e.target.id==='analysis-account')renderAnalysisList();
 });
 document.addEventListener('keydown',e=>{
   if(e.target.id==='ask-input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
@@ -2863,6 +3081,20 @@ applyTheme(document.documentElement.getAttribute('data-theme'),true);
   let saved=null;try{saved=localStorage.getItem('hh-rail');}catch(e){}
   railApply(saved==='open');
 })();
+
+draftRestore(document.body);
+let _kbMode='text';try{_kbMode=localStorage.getItem('hh-kb-mode')||'text';}catch(e){}
+applyKbMode(_kbMode);
+// 局部重绘 / 弹窗 / 下拉选项后自动恢复草稿
+new MutationObserver(muts=>{
+  muts.forEach(m=>{
+    m.addedNodes.forEach(n=>{
+      if(!n||n.nodeType!==1)return;
+      if(n.tagName==='OPTION'&&n.parentElement&&n.parentElement.tagName==='SELECT'){draftRestoreEl(n.parentElement);return;}
+      draftRestore(n);
+    });
+  });
+}).observe(document.body,{childList:true,subtree:true});
 
 loadState();
 setInterval(loadState,10000);
