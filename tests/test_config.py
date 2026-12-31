@@ -29,6 +29,21 @@ class ConfigRoundtripTest(unittest.TestCase):
         self.assertEqual(loaded.models.api_key, "sk-test")
         self.assertEqual(loaded.send.debounce_seconds, 45)
 
+    def test_assist_close_action_defaults_to_tray_and_roundtrips(self) -> None:
+        cfg = Config()
+        self.assertEqual(cfg.assist.close_action, "tray")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            cfg.assist.close_action = "exit"
+            cfg.save(path)
+            self.assertEqual(Config.load(path).assist.close_action, "exit")
+
+        self.assertEqual(
+            Config.from_dict({"assist": {"close_action": "bogus"}}).assist.close_action,
+            "tray",
+        )
+
     def test_prompt_version_is_content_hash(self) -> None:
         version = prompt_version()
         self.assertRegex(version, r"^p-[0-9a-f]{8}$")

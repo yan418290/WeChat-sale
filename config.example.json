@@ -140,7 +140,8 @@
     "y": 80,
     "width": 300,
     "height": 156,
-    "channel": "wecom"
+    "channel": "wecom",
+    "close_action": "tray"
   },
   "agent": {
     "enabled": true,

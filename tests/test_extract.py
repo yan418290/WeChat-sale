@@ -13,6 +13,7 @@ from unittest import mock
 
 from copilot.config import Config
 from copilot.extract.base import (
+    ExtractError,
     ExtractNotReady,
     ExtractResult,
     ExtractUnavailable,
@@ -509,6 +510,34 @@ class ExtractManagerTest(unittest.TestCase):
         run = self.store.list_extract_runs(1)[0]
         self.assertEqual(run["status"], "failed")
         self.assertIn("当前版本不支持", run["error"])
+
+    def test_run_added_since_filters_old_customers(self):
+        def msg(at, sid):
+            return ExtractedMessage(direction="inbound", body="您好", occurred_at=at, source_id=sid)
+
+        self.fake.result = ExtractResult(
+            conversations=[
+                ExtractedConversation(
+                    customer_key="wxid_old", display_name="老客户", messages=[msg(datetime(2025, 1, 1, 9, 0), "s:1")]
+                ),
+                ExtractedConversation(
+                    customer_key="wxid_new", display_name="新客户", messages=[msg(datetime(2026, 6, 1, 10, 0), "s:2")]
+                ),
+            ],
+            account_name="账号甲",
+        )
+        out = self.manager.run("wechat", "acc_1", "full", added_since="2026-01-01")
+        self.assertEqual(out["new_customers"], 1)
+        self.assertEqual(out["skipped_old_customers"], 1)
+        self.assertIn("首条消息时间", out["note"])
+        self.assertEqual(self.store.list_sessions(include_won=True)[0]["display_name"], "新客户")
+
+        # 增量模式不做客户筛选（只补新消息，语义不适用）
+        out2 = self.manager.run("wechat", "acc_1", "incremental", added_since="2026-01-01")
+        self.assertEqual(out2["skipped_old_customers"], 0)
+        # 非法日期直接报错
+        with self.assertRaises(ExtractError):
+            self.manager.run("wechat", "acc_1", "full", added_since="bad-date")
 
 
 class ExtractApiTest(unittest.TestCase):

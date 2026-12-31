@@ -188,7 +188,9 @@ def _icon_path() -> str:
     return ""
 
 
-def _run_native(url: str, on_close, cfg=None, config_path: str | None = None) -> bool:
+def _run_native(
+    url: str, on_close, cfg=None, config_path: str | None = None, primary: bool = True
+) -> bool:
     """用 pywebview（WebView2）打开原生应用窗口；不可用时返回 False 降级浏览器。"""
     try:
         import webview  # type: ignore
@@ -205,22 +207,114 @@ def _run_native(url: str, on_close, cfg=None, config_path: str | None = None) ->
             background_color="#f4f6fb",
             text_select=True,
         )
+        assist = _attach_assist_window(webview, url, cfg, config_path)
+        state = {"exiting": False}
+        tray_holder = {"tray": None}
+
+        def _close_action() -> str:
+            try:
+                mode = str(getattr(cfg.assist, "close_action", "tray") or "tray").strip().lower()
+            except Exception:  # noqa: BLE001
+                mode = "tray"
+            return mode if mode in ("tray", "exit") else "tray"
+
+        def _hide_main() -> None:
+            try:
+                hwnd = int(window.native.Handle.ToInt64())
+                if hwnd:
+                    import ctypes
+
+                    ctypes.windll.user32.ShowWindow(ctypes.c_void_p(hwnd), 0)  # SW_HIDE
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                window.hide()
+            except Exception:  # noqa: BLE001
+                pass
+
+        def _open_main(*_args) -> None:
+            try:
+                window.restore()
+                window.show()
+            except Exception:  # noqa: BLE001
+                pass
+
+        def _stop_tray() -> None:
+            tray = tray_holder.get("tray")
+            tray_holder["tray"] = None
+            if tray is not None:
+                try:
+                    tray.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+
+        def _exit_app(*_args) -> None:
+            state["exiting"] = True
+            try:
+                window.destroy()
+            except Exception:  # noqa: BLE001
+                try:
+                    if assist is not None:
+                        assist.destroy()
+                except Exception:  # noqa: BLE001
+                    pass
+                if on_close:
+                    try:
+                        on_close()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        def _main_closing(*_args):
+            if state["exiting"] or not primary:
+                return None
+            tray = tray_holder.get("tray")
+            if _close_action() == "tray" and tray is not None and tray.alive:
+                _hide_main()
+                return False  # 取消关闭，最小化到托盘
+            return None
+
+        def _main_closed(*_args) -> None:
+            if on_close:
+                try:
+                    on_close()
+                except Exception:  # noqa: BLE001
+                    pass
+            _stop_tray()
+            if assist is not None:
+                try:
+                    assist.destroy()
+                except Exception:  # noqa: BLE001
+                    pass
+
         try:
-            window.events.closed += on_close
+            window.events.closing += _main_closing
+            window.events.closed += _main_closed
         except Exception:  # noqa: BLE001
             pass
-        _attach_assist_window(webview, url, cfg, config_path)
+        if primary:
+            try:
+                from copilot.tray import TrayIcon
+
+                tray = TrayIcon(
+                    APP_NAME, _icon_path(), on_open=_open_main, on_exit=_exit_app
+                )
+                if tray.start():
+                    tray_holder["tray"] = tray
+            except Exception as exc:  # noqa: BLE001
+                print(f"托盘图标创建失败（关闭主窗口将直接退出）：{exc}")
         webview.start(icon=_icon_path() or None)
+        _stop_tray()
         return True
     except Exception as exc:  # noqa: BLE001
         print(f"原生窗口启动失败，改用浏览器：{exc}")
         return False
 
 
-def _attach_assist_window(webview, url: str, cfg, config_path: str | None) -> None:
+def _attach_assist_window(webview, url: str, cfg, config_path: str | None):
     """创建常驻置顶的悬浮助手窗口，并注册到工作台开关。"""
     if cfg is None:
-        return
+        return None
     try:
         from copilot.assist_window import AssistBridge, register
         from copilot.config import (
@@ -331,8 +425,10 @@ def _attach_assist_window(webview, url: str, cfg, config_path: str | None) -> No
                 assist.events.resized += _persist
             except Exception:  # noqa: BLE001
                 pass
+        return assist
     except Exception as exc:  # noqa: BLE001
         print(f"悬浮窗创建失败：{exc}")
+        return None
 
 
 def _present(
@@ -347,6 +443,7 @@ def _present(
         (lambda *_a: stop.set()) if stop else (lambda *_a: None),
         cfg=cfg,
         config_path=config_path,
+        primary=stop is not None,
     ):
         return
     _open_browser(url)

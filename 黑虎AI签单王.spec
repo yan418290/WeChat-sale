@@ -1,13 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
 from PyInstaller.utils.hooks import collect_all
 
 datas = [('copilot/assets', 'copilot/assets'), ('copilot/extract/vendor', 'copilot/extract/vendor')]
-import os
-binaries = []
-for _wx in ('.build/tools/wxkit/wxkit.exe', '.build/tools/wxkit/wxkit'):
-    if os.path.isfile(_wx):
-        binaries.append((_wx, 'copilot/extract/tools'))
-hiddenimports = ['clr', 'wxauto4', 'httpx', 'anytree', 'uiautomation', 'rapidocr_onnxruntime', 'Crypto', 'Crypto.Cipher', 'Crypto.Cipher.AES']
+binaries = [('.build/tools/wxkit/wxkit.exe', 'copilot/extract/tools')]
+hiddenimports = ['clr', 'wxauto4', 'httpx', 'anytree', 'uiautomation', 'rapidocr_onnxruntime', 'Crypto', 'Crypto.Cipher', 'Crypto.Cipher.AES', 'win32api', 'win32con', 'win32gui']
+hiddenimports += collect_submodules('copilot.extract.vendor.wecom')
 tmp_ret = collect_all('webview')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('pythonnet')

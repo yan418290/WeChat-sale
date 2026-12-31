@@ -347,6 +347,13 @@ class ContextAgentTest(unittest.TestCase):
         self.assertEqual(self.cfg.business.products, ["A", "B"])
         self.assertEqual(self.cfg.business.extra, "备注")
 
+        self.assertEqual(view["assist"]["close_action"], "tray")
+        self.wb.update_settings({"assist": {"close_action": "exit"}})
+        self.assertEqual(self.cfg.assist.close_action, "exit")
+        self.assertEqual(self.wb.settings_view()["assist"]["close_action"], "exit")
+        self.wb.update_settings({"assist": {"close_action": "bogus"}})
+        self.assertEqual(self.cfg.assist.close_action, "exit")
+
     def test_agent_endpoints(self):
         saved = self.wb.agent_save({
             "agent_id": "agent-1",

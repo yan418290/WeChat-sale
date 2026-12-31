@@ -372,6 +372,7 @@ class Workbench:
             "assist": {
                 "enabled": bool(c.assist.enabled),
                 "channel": c.assist.channel,
+                "close_action": c.assist.close_action,
                 "width": c.assist.width,
                 "height": c.assist.height,
             },
@@ -928,6 +929,9 @@ class Workbench:
             channel = _str(assist.get("channel"))
             if channel in ("wecom", "wechat"):
                 c.assist.channel = channel
+            close_action = _str(assist.get("close_action")).strip().lower()
+            if close_action in ("tray", "exit"):
+                c.assist.close_action = close_action
 
         c.ensure_dirs()
         if self.config_path:
@@ -1006,7 +1010,8 @@ class Workbench:
         channel = _str(payload.get("channel"))
         account = _str(payload.get("account"))
         mode = _str(payload.get("mode")) or "full"
-        return self.extractor.run(channel, account, mode)
+        added_since = _str(payload.get("added_since"))
+        return self.extractor.run(channel, account, mode, added_since=added_since or None)
 
     # ---------------- 渠道连通性 ----------------
     def test_channel(self, payload: dict[str, Any]) -> dict[str, Any]:

@@ -431,8 +431,10 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .chat-panel{min-height:0}
 .chat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 18px;flex:none;
   border-bottom:1px solid var(--line-2);flex-wrap:wrap;background:linear-gradient(180deg,var(--sheen),transparent)}
-.chat-title{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.chat-title{flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:10px}
+.chat-title>div{min-width:0}
 .chat-title .t{font-size:14px;font-weight:720;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-title h3{margin:0;font-size:14px;font-weight:720;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-title .s{font-size:11px;color:var(--muted-2);margin-top:1px}
 .chat-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 .chat-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:0}
@@ -883,9 +885,8 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
           <div class="card-h">
             <h3>一键导入本机聊天记录</h3>
             <span class="sub" id="extract-platform">支持 Windows / macOS（苹果电脑）与个人微信 / 企业微信，只导入 1v1 单聊</span>
-            <button class="btn sm" data-act="extract-scan" style="margin-left:auto">重新检测</button>
           </div>
-          <div class="card-b" id="extract-box"><div class="empty" style="line-height:1.8">尚未检测本机微信 / 企业微信账号。<br>打开软件时不会自动扫描；需要时点击右上角「重新检测」或下方「一键导入」开始。</div><div style="text-align:center;margin-bottom:8px"><button class="btn primary sm" data-act="extract-start">一键导入</button></div></div>
+          <div class="card-b" id="extract-box"><div class="empty" style="line-height:1.8">尚未检测本机微信 / 企业微信账号。<br>打开软件时会自动检测；检测不到时点右上角「一键检测」重试。</div><div style="text-align:center;margin-bottom:8px"><button class="btn primary sm" data-act="extract-start">一键检测</button></div></div>
         </div>
         <div class="cols">
           <div class="card">
@@ -910,10 +911,8 @@ html[data-theme="light"] .ask-msg.assistant{background:#fff;border-color:var(--l
               </div>
               <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
                 <button class="btn primary" data-act="import-text">提交文本导入</button>
-                <label class="btn" style="cursor:pointer">
-                  上传截图识别
-                  <input type="file" id="imp-file" accept="image/*" style="display:none">
-                </label>
+                <button class="btn" type="button" data-act="import-file">上传截图识别</button>
+                <input type="file" id="imp-file" accept="image/*" style="display:none">
                 <span class="muted" id="imp-file-name" style="align-self:center;font-size:12px"></span>
               </div>
             </div>
@@ -1413,7 +1412,7 @@ async function loadState(){
     nk.textContent=nkc;nk.style.display=nkc>0?'':'none';
     renderOverview();refreshSourceFilters();refreshAccountFilters();renderSessionsList();renderImports();renderImportSources();renderKnowledge();renderRoleplay();
     if(currentView==='analysis')renderAnalysisList();
-    if(currentView==='imports'&&state.extract)renderExtractPanel();
+    if(currentView==='imports'&&state.extract&&!extractBusy)renderExtractPanel();
     if(currentView==='knowledge')loadKnowledge();
   }catch(e){
     $('#conn-dot').classList.add('off');
@@ -1448,6 +1447,7 @@ function switchView(view){
   if(view==='knowledge')loadKnowledge();
   if(view==='agent')loadAgent();
   if(view==='objections')loadObjections();
+  if(view==='imports'&&!state.extract)loadExtractInfo();
 }
 
 // 待确认卡片里的客户消息：聚合批次内每条一行，最多展示最近 4 条，超出部分给出条数提示
@@ -1744,11 +1744,20 @@ async function loadExtractInfo(force){
     state.extract=info||{};
     renderExtractPanel();
   }catch(e){
-    if(box)box.innerHTML='<div class="empty">检测失败：'+esc(e.message||'未知错误')+'</div>';
+    if(box)box.innerHTML='<div class="empty">检测失败：'+esc(e.message||'未知错误')+'</div><div style="text-align:center;margin-top:6px"><button class="btn primary sm" data-act="extract-scan">一键检测</button></div>';
   }
 }
+let extractBusy=false;
 function renderExtractPanel(){
+  if(extractBusy)return;
   const box=$('#extract-box');if(!box)return;
+  const hadPanel=box.querySelector('.extract-ch')!==null;
+  const prevDate=($('#extract-added')&&$('#extract-added').value)||'';
+  const prevSel={};
+  ['wechat','wecom'].forEach(ch=>{
+    prevSel[ch]={accs:$$('input[name="extract-acc-'+ch+'"]:checked').map(k=>k.value),
+      mode:((document.querySelector('input[name="extract-mode-'+ch+'"]:checked')||{}).value)||''};
+  });
   const info=state.extract||{};
   const plat=info.platform_label||info.platform||'当前系统';
   const sub=$('#extract-platform');
@@ -1766,14 +1775,14 @@ function renderExtractPanel(){
     const accounts=Array.isArray(c.accounts)?c.accounts:[];
     if(c.status==='ready'&&accounts.length){
       h+='<div class="extract-accounts">'+accounts.map((a,i)=>
-        '<label class="extract-account"><input type="radio" name="extract-acc-'+esc(ch)+'" value="'+esc(a.id)+'"'+(i===0?' checked':'')+'>'+
+        '<label class="extract-account"><input type="checkbox" name="extract-acc-'+esc(ch)+'" value="'+esc(a.id)+'"'+(i===0?' checked':'')+'>'+
         '<span><b>'+esc(a.label||a.id)+'</b><small>'+(a.last_import_at?('上次导入 '+fmt(a.last_import_at)+' · 累计新增 '+Number(a.messages||0)+' 条'+(a.last_mode==='incremental'?' · 增量':'')):'尚未导入')+'</small></span></label>'
       ).join('')+'</div>';
       h+='<div class="extract-mode">'+
         '<label><input type="radio" name="extract-mode-'+esc(ch)+'" value="full" checked>全量导入（完整历史）</label>'+
         '<label><input type="radio" name="extract-mode-'+esc(ch)+'" value="incremental">增量更新（只补新消息）</label></div>';
-      h+='<div class="extract-actions"><button class="btn primary sm" data-act="extract-run" data-channel="'+esc(ch)+'">一键导入</button>'+
-        '<span class="extract-note">只导入 1v1 单聊；群聊、公众号、系统消息自动跳过；导入后的记录仅作历史上下文，不会自动发送消息。</span></div>';
+      h+='<div class="extract-actions"><button class="btn primary sm" data-act="extract-run" data-channel="'+esc(ch)+'">一键导入勾选账号</button>'+
+        '<span class="extract-note">先勾选要导入的账号（可多选）；只导入 1v1 单聊，群聊、公众号、系统消息自动跳过；导入后仅作历史上下文，不会自动发送消息。</span></div>';
       if(c.last_run&&c.last_run.status&&c.last_run.status!=='running'){
         h+='<div class="extract-note">最近一次：'+esc(c.last_run.mode==='incremental'?'增量更新':'全量导入')+' · '+(c.last_run.status==='ok'?'成功':(c.last_run.status==='partial'?'部分成功':'失败'))+' · 新增 '+Number(c.last_run.new_messages||0)+' 条'+(c.last_run.error?' · '+esc(String(c.last_run.error).slice(0,120)):'')+'</div>';
       }
@@ -1785,7 +1794,23 @@ function renderExtractPanel(){
     h+='</div>';
     return h;
   }).join('');
-  box.innerHTML='<div class="extract-grid">'+html+'</div>';
+  const readyCh=order.filter(ch=>{const c=channels[ch];return c&&c.status==='ready'&&Array.isArray(c.accounts)&&c.accounts.length;});
+  const dateStyle='padding:2px 6px;border:1px solid var(--line,#ddd);border-radius:6px;background:transparent;color:inherit';
+  const bar='<div class="extract-bar" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px">'+
+    '<span>可选：只导 <input type="date" id="extract-added" style="'+dateStyle+'"> 之后新加的客户（按首条消息时间近似添加时间，留空=不筛选；仅「全量导入」生效，增量更新只补新消息、不使用该筛选）</span>'+
+    '<button class="btn primary sm" data-act="extract-scan" style="margin-left:auto">一键检测</button>'+
+    (readyCh.length?'':'<span class="extract-note">渠道未就绪：请先打开并登录微信 / 企业微信，再点「一键检测」</span>')+
+    '</div>';
+  box.innerHTML=bar+'<div class="extract-grid">'+html+'</div>';
+  if(hadPanel){
+    const dateEl=$('#extract-added');if(dateEl&&prevDate)dateEl.value=prevDate;
+    ['wechat','wecom'].forEach(ch=>{
+      const accs=$$('input[name="extract-acc-'+ch+'"]');
+      if(accs.length)accs.forEach(el=>{el.checked=prevSel[ch].accs.indexOf(el.value)>=0;});
+      const radios=$$('input[name="extract-mode-'+ch+'"]');
+      if(radios.length&&prevSel[ch].mode)radios.forEach(el=>{el.checked=el.value===prevSel[ch].mode;});
+    });
+  }
 }
 function extractUnsupportedModal(channel,message){
   const ch=channel==='wechat'?'个人微信':'企业微信';
@@ -1797,29 +1822,44 @@ function extractUnsupportedModal(channel,message){
 async function doExtractRun(btn){
   const channel=btn&&btn.dataset?btn.dataset.channel:'';
   const card=btn&&btn.closest?btn.closest('.extract-ch'):null;
-  const accEl=card?card.querySelector('input[name="extract-acc-'+channel+'"]:checked'):null;
+  const accEls=card?$$('input[name="extract-acc-'+channel+'"]:checked'):[];
   const modeEl=card?card.querySelector('input[name="extract-mode-'+channel+'"]:checked'):null;
-  const account=accEl?accEl.value:'';
   const mode=modeEl?modeEl.value:'full';
-  if(!account){toast('请先选择要导入的账号','err');return;}
-  if(!confirm('确认从本机'+chLabel(channel)+'账号「'+account+'」'+(mode==='incremental'?'增量更新':'全量导入')+' 1v1 聊天记录？\n\n只读取单聊记录；导出后自动写入客户档案与聊天记录，不会发送任何消息。'))return;
+  const addedSinceRaw=($('#extract-added')&&$('#extract-added').value)||'';
+  const addedSince=mode==='full'?addedSinceRaw:'';
+  const accounts=accEls.map(k=>k.value);
+  if(!accounts.length){toast('请先勾选要导入的账号（可多选）','err');return;}
+  if(!confirm('确认从本机'+chLabel(channel)+'的 '+accounts.length+' 个账号（'+accounts.join('、')+'）'+(mode==='incremental'?'增量更新':'全量导入')+' 1v1 聊天记录？'+(addedSince?('\n\n筛选：只导入 '+addedSince+' 之后新加的客户（按首条消息时间近似）。'):'')+'\n\n只读取单聊记录；导出后自动写入客户档案与聊天记录，不会发送任何消息。'))return;
   const oldText=btn.textContent;
-  btn.disabled=true;btn.innerHTML='<span class="loading"></span> 正在读取并入库…';
+  extractBusy=true;
+  $$('[data-act=extract-run]').forEach(b=>{b.disabled=true;});
+  btn.innerHTML='<span class="loading"></span> 正在读取并入库…';
+  const warns=[];let nc=0,nm=0;
   try{
-    const r=await api('/api/extract/run',{channel:channel,account:account,mode:mode});
-    let msg='导入完成：'+Number(r.new_customers||0)+' 位新客户 / '+Number(r.new_messages||0)+' 条新消息';
-    if(r.note)msg+='（'+r.note+'）';
-    toast(msg,'ok');
-    if(Array.isArray(r.warnings)&&r.warnings.length){
-      openModal('导入完成，但有部分提示','<div class="hint" style="margin-bottom:10px">已成功写入 '+Number(r.new_messages||0)+' 条消息；以下会话已跳过：</div><div style="max-height:42vh;overflow:auto">'+r.warnings.map(w=>'<div class="note" style="margin-bottom:6px">'+esc(w)+'</div>').join('')+'</div>','<button class="btn primary" data-act="close-modal">知道了</button>');
+    for(const account of accounts){
+      try{
+        const r=await api('/api/extract/run',{channel:channel,account:account,mode:mode,added_since:addedSince});
+        nc+=Number(r.new_customers||0);nm+=Number(r.new_messages||0);
+        if(r.note)warns.push((r.account||account)+'：'+r.note);
+        if(Array.isArray(r.warnings))r.warnings.forEach(w=>warns.push((r.account||account)+'：'+w));
+      }catch(e){
+        const msg=e.message||'导入失败';
+        if(e.code==='unsupported_version')extractUnsupportedModal(channel,msg);
+        else warns.push(account+'：'+msg);
+      }
+    }
+    extractBusy=false;
+    toast('导入完成：'+nc+' 位新客户 / '+nm+' 条新消息','ok');
+    if(warns.length){
+      openModal('导入完成，部分提示','<div class="hint" style="margin-bottom:10px">已成功写入 '+nm+' 条消息；其他说明：</div><div style="max-height:42vh;overflow:auto">'+warns.map(w=>'<div class="note" style="margin-bottom:6px">'+esc(w)+'</div>').join('')+'</div>','<button class="btn primary" data-act="close-modal">知道了</button>');
     }
     await loadState();
     await loadExtractInfo(true);
-  }catch(e){
-    const msg=e.message||'一键导入失败';
-    if(e.code==='unsupported_version')extractUnsupportedModal(channel,msg);
-    else toast(msg,'err');
-  }finally{btn.disabled=false;btn.textContent=oldText;}
+  }finally{
+    extractBusy=false;
+    $$('[data-act=extract-run]').forEach(b=>{b.disabled=false;});
+    btn.disabled=false;btn.textContent=oldText;
+  }
 }
 
 function applyKbMode(mode){
@@ -2393,6 +2433,7 @@ function renderSettings(s){
     grp('assist','AI 悬浮助手',
       chk('开启常驻悬浮窗','set-assist_enabled',!s.assist||s.assist.enabled!==false,'勾选或取消立即生效，无需再点保存；关闭后悬浮窗隐藏，会话采集与话术生成不可用')+
       selFld('默认采集通道','set-assist_channel',(s.assist&&s.assist.channel)||'wecom',[['wecom','企业微信（截图 OCR）'],['wechat','个人微信（wxauto 桌面自动化）']])+
+      selFld('关闭主窗口时','set-assist_close_action',(s.assist&&s.assist.close_action)||'tray',[['tray','最小化到系统托盘（默认）'],['exit','直接退出程序']])+
       '<div class="hint" style="margin-top:10px;font-size:12.5px">悬浮窗常驻置顶，按住窗口任意空白处即可拖到桌面任意位置（不遮挡企微/微信窗口即可），默认展示企微/个微、采集会话、生成话术入口。先点「采集会话」同步该客户未入库的消息（对应窗口需处于前台），再点并列的「生成话术」查看 3 条建议；复制后请手动发送，不会自动发消息。采集前会先弹窗建议直接截图微信聊天记录导入。</div>')+
     grp('thresholds','提醒与阈值',
       '<div class="form-grid">'+
@@ -2418,7 +2459,7 @@ async function saveSettings(){
     business:{brand:v('set-brand'),offer:v('set-offer'),icp:v('set-icp'),price_policy:v('set-price_policy'),extra:v('set-extra')},
     notify:{webhook_url:v('set-webhook_url'),dry_run:vc('set-notify_dry_run')},
     thresholds:{base_temp:v('set-base_temp'),sales_temp:v('set-sales_temp'),closing_temp:v('set-closing_temp')},
-    assist:{enabled:vc('set-assist_enabled'),channel:v('set-assist_channel')}
+    assist:{enabled:vc('set-assist_enabled'),channel:v('set-assist_channel'),close_action:v('set-assist_close_action')}
   };
   const wasAssistOn = window.__assistEnabled !== false;
   const assistEnabled = vc('set-assist_enabled');
@@ -2595,7 +2636,12 @@ async function handleAction(act,el){
   }
   if(act==='guide-import-confirm'){closeModal();await doImportText(null);return;}
   if(act==='guide-recapture-confirm'){closeModal();await doRecapture(null);return;}
-  if(act==='extract-scan'||act==='extract-start'){await loadExtractInfo(true);return;}
+  if(act==='extract-scan'||act==='extract-start'){
+    if(el){const t=el.textContent;el.disabled=true;el.innerHTML='<span class="loading"></span> 检测中…';
+      try{await loadExtractInfo(true);}finally{el.disabled=false;el.textContent=t;}}
+    else await loadExtractInfo(true);
+    return;
+  }
   if(act==='extract-run'){await doExtractRun(el);return;}
   if(act==='extract-manual'){
     const ch=el.dataset.channel||'';
@@ -2608,6 +2654,7 @@ async function handleAction(act,el){
     toast('请把聊天记录粘贴到下方文本框后提交','ok');
     return;
   }
+  if(act==='import-file'){const f=$('#imp-file');if(f)f.click();return;}
   if(act==='guide-shot'){
     const origin=el.dataset.origin||'';
     if(origin==='recapture'){

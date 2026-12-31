@@ -124,7 +124,13 @@ class ExtractManager:
         self._cached_at = 0.0
 
     # ---------------- 执行导入 ----------------
-    def run(self, channel: str, account: str, mode: str = "full") -> dict[str, Any]:
+    def run(
+        self,
+        channel: str,
+        account: str,
+        mode: str = "full",
+        added_since: str | None = None,
+    ) -> dict[str, Any]:
         channel = (channel or "").strip()
         account = (account or "").strip()
         mode = (mode or "full").strip().lower()
@@ -134,6 +140,12 @@ class ExtractManager:
             raise ExtractError("请先选择要导入的账号")
         if mode not in ("full", "incremental"):
             raise ExtractError("导入方式只支持全量导入或增量更新")
+        added_since_dt: datetime | None = None
+        if mode == "full" and str(added_since or "").strip():
+            try:
+                added_since_dt = datetime.fromisoformat(str(added_since).strip())
+            except ValueError as exc:
+                raise ExtractError("筛选日期格式不正确，应为 YYYY-MM-DD") from exc
         provider = self._providers[channel]
         now = datetime.now()
         display_account = get_cached_account_label(
@@ -204,6 +216,23 @@ class ExtractManager:
         if account_name:
             display_account = account_name
             cache_account_label(self.config.data_dir, channel, account, account_name)
+        skipped_old = 0
+        if added_since_dt is not None:
+            # 微信本地库没有「添加客户时间」，用会话首条消息时间近似：早于筛选日期的会话整段跳过
+            kept = []
+            for conv in result.conversations:
+                stamps = [m.occurred_at for m in conv.messages]
+                first = min(stamps) if stamps else None
+                if first is not None and first < added_since_dt:
+                    skipped_old += 1
+                    continue
+                kept.append(conv)
+            result.conversations = kept
+            filter_note = (
+                f"已按筛选日期 {added_since_dt:%Y-%m-%d} 跳过 {skipped_old} 个更早开始沟通的客户"
+                "（本地数据无添加时间，按首条消息时间近似）"
+            )
+            note = f"{note}；{filter_note}" if note else filter_note
         importer = ExtractImporter(
             self.store,
             self.orchestrator.narad if self.orchestrator is not None else None,
@@ -253,6 +282,8 @@ class ExtractManager:
                 "warnings": warnings,
                 "note": note,
                 "latest_at": latest,
+                "added_since": str(added_since or ""),
+                "skipped_old_customers": skipped_old,
             },
             started_at=now,
             finished_at=finished,
@@ -275,6 +306,7 @@ class ExtractManager:
             "skipped_messages": int(stats.get("skipped_messages") or 0),
             "new_customers": int(stats.get("new_customers") or 0),
             "updated_customers": int(stats.get("updated_customers") or 0),
+            "skipped_old_customers": skipped_old,
             "customers": stats.get("customers") or [],
             "latest_at": latest,
         }

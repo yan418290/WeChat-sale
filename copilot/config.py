@@ -205,6 +205,8 @@ class AssistConfig:
     height: int = ASSIST_DEFAULT_HEIGHT
     # 上次使用的采集通道：wecom / wechat
     channel: str = "wecom"
+    # 关闭主窗口时：tray=最小化到系统托盘（默认，服务与悬浮窗继续运行）；exit=直接退出程序
+    close_action: str = "tray"
 
 
 # 智能体可选的「使用场景」：生成话术时按当前会话阶段匹配注入对应智能体
@@ -388,6 +390,8 @@ class Config:
         cfg.assist.width, cfg.assist.height = clamp_assist_size(
             cfg.assist.width, cfg.assist.height
         )
+        if cfg.assist.close_action not in ("tray", "exit"):
+            cfg.assist.close_action = "tray"
         return cfg
 
     def save(self, path: str | os.PathLike[str]) -> None:
